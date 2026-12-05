@@ -2,7 +2,10 @@ import type { ConfiguracionEntorno } from '../configuracion/entorno';
 import type { IGeocodificador, IPublicadorEventos, IServicioCorreo } from '../dominio/contratos/servicios_externos';
 import type { RepositoriosAplicacion } from '../aplicacion/dto/repositorios';
 import { ServicioAlertas, ROLES_OPERATIVOS } from '../aplicacion/servicios/ServicioAlertas';
+import { ServicioArticulosAyuda } from '../aplicacion/servicios/ServicioArticulosAyuda';
 import { ServicioAuditoria } from '../aplicacion/servicios/ServicioAuditoria';
+import { ServicioCatalogos } from '../aplicacion/servicios/ServicioCatalogos';
+import { ServicioConfiguracionSistema } from '../aplicacion/servicios/ServicioConfiguracionSistema';
 import { CacheConsultas } from '../aplicacion/servicios/CacheConsultas';
 import { ServicioAutenticacion } from '../aplicacion/servicios/ServicioAutenticacion';
 import { ServicioBusqueda, ServicioGeocodificacion, ServicioMapa, ServicioTablero } from '../aplicacion/servicios/ServicioConsultas';
@@ -40,6 +43,7 @@ import { RepositorioUsuarios } from '../infraestructura/persistencia/repositorio
 import { GeneradorPdfKit } from '../infraestructura/reportes/GeneradorPdfKit';
 import { CifradorAes } from '../infraestructura/seguridad/CifradorAes';
 import { HashBcrypt } from '../infraestructura/seguridad/HashBcrypt';
+import { ARTICULOS_AYUDA_INICIALES, CONFIGURACION_INICIAL, semilla_catalogo } from '../infraestructura/persistencia/semillas/datos_iniciales';
 import { GestorSesionesMongo } from '../infraestructura/sesiones/configurar_sesiones';
 
 export interface Contenedor {
@@ -69,6 +73,9 @@ export interface Contenedor {
   busqueda: ServicioBusqueda;
   geocodificacion: ServicioGeocodificacion;
   reportes_pdf: ServicioReportesPdf;
+  catalogos: ServicioCatalogos;
+  configuracion_sistema: ServicioConfiguracionSistema;
+  articulos_ayuda: ServicioArticulosAyuda;
 }
 
 export interface SustitucionesContenedor {
@@ -107,6 +114,9 @@ export function crear_contenedor(configuracion: ConfiguracionEntorno, sustitucio
     alertas: repositorio(modelos.ModeloAlerta, mapeos.MAPEO_ALERTA),
     lecturas_alertas: repositorio(modelos.ModeloLecturaAlerta, mapeos.MAPEO_LECTURA_ALERTA),
     auditoria: repositorio(modelos.ModeloAuditoria, mapeos.MAPEO_AUDITORIA),
+    catalogos: repositorio(modelos.ModeloCatalogo, mapeos.MAPEO_CATALOGO),
+    configuracion_sistema: repositorio(modelos.ModeloConfiguracionSistema, mapeos.MAPEO_CONFIGURACION_SISTEMA),
+    articulos_ayuda: repositorio(modelos.ModeloArticuloAyuda, mapeos.MAPEO_ARTICULO_AYUDA),
     estadisticas: new RepositorioEstadisticas(),
   };
 
@@ -120,6 +130,15 @@ export function crear_contenedor(configuracion: ConfiguracionEntorno, sustitucio
   const alertas = new ServicioAlertas(repositorios.alertas, repositorios.lecturas_alertas, publicador);
   const sesiones = new GestorSesionesMongo();
   const cache = new CacheConsultas(publicador);
+  const fondos = new ServicioFondos(repositorios, auditoria, publicador);
+  const emergencias = new ServicioEmergencias(repositorios, auditoria, publicador, historial, alertas);
+  const configuracion_sistema = new ServicioConfiguracionSistema(repositorios.configuracion_sistema, auditoria, publicador);
+  const zonas = new ServicioZonas(repositorios, auditoria, publicador, historial, alertas, configuracion_sistema);
+  const recursos_humanos = new ServicioRecursosHumanos(repositorios, auditoria, publicador, zonas, emergencias);
+  // EP-03: al cerrar una emergencia, sus equipos humanos quedan libres.
+  emergencias.al_finalizar(async (emergencia_id, contexto) => {
+    await recursos_humanos.liberar_por_cierre(emergencia_id, contexto);
+  });
 
   return {
     configuracion,
@@ -138,8 +157,8 @@ export function crear_contenedor(configuracion: ConfiguracionEntorno, sustitucio
       url_frontend: configuracion.url_frontend,
     }),
     cuentas: new ServicioCuentas(repositorios.usuarios, sesiones, auditoria, publicador),
-    emergencias: new ServicioEmergencias(repositorios, auditoria, publicador, historial, alertas),
-    zonas: new ServicioZonas(repositorios, auditoria, publicador, historial, alertas),
+    emergencias,
+    zonas,
     poblacion: crear_servicio_poblacion(repositorios, auditoria, publicador),
     familias: crear_servicio_familias(repositorios, auditoria, publicador),
     personas: new ServicioPersonas(repositorios, auditoria, publicador),
@@ -157,7 +176,7 @@ export function crear_contenedor(configuracion: ConfiguracionEntorno, sustitucio
       });
     }),
     centros: crear_servicio_centros(repositorios, auditoria, publicador),
-    donaciones: new ServicioDonaciones(repositorios, auditoria, publicador, historial),
+    donaciones: new ServicioDonaciones(repositorios, auditoria, publicador, historial, fondos),
     reportes_ciudadanos: new ServicioReportesCiudadanos(
       repositorios,
       auditoria,
@@ -167,13 +186,37 @@ export function crear_contenedor(configuracion: ConfiguracionEntorno, sustitucio
       new AlmacenEvidenciasDisco(configuracion.directorio_evidencias),
     ),
     recursos: new ServicioRecursos(repositorios, auditoria, publicador, alertas),
-    asignaciones: new ServicioAsignaciones(repositorios, auditoria, publicador, alertas),
-    recursos_humanos: new ServicioRecursosHumanos(repositorios, auditoria, publicador),
-    fondos: new ServicioFondos(repositorios, auditoria, publicador),
+    asignaciones: new ServicioAsignaciones(repositorios, auditoria, publicador, alertas, emergencias, zonas),
+    recursos_humanos,
+    fondos,
     tablero: new ServicioTablero(repositorios, cache),
     mapa: new ServicioMapa(repositorios, cache),
     busqueda: new ServicioBusqueda(repositorios),
     geocodificacion: new ServicioGeocodificacion(geocodificador),
     reportes_pdf: new ServicioReportesPdf(repositorios, new GeneradorPdfKit()),
+    catalogos: new ServicioCatalogos(repositorios, auditoria, publicador),
+    configuracion_sistema,
+    articulos_ayuda: new ServicioArticulosAyuda(repositorios, auditoria, publicador),
   };
+}
+
+/**
+ * Prepara las colecciones administrables (catálogos, configuración del sistema y artículos de ayuda):
+ * 1. Siembra los datos iniciales SÓLO en lo que esté vacío (nunca sobrescribe lo que el administrador cambió).
+ * 2. Carga en memoria los catálogos vigentes desde MongoDB (los usan el validador y las etiquetas).
+ * Se ejecuta al iniciar el servidor, antes de aceptar solicitudes.
+ */
+export async function preparar_datos_administrables(contenedor: Contenedor): Promise<{ catalogos: number; configuracion: boolean; articulos: number }> {
+  const catalogos = await contenedor.catalogos.sembrar(semilla_catalogo);
+  const configuracion = await contenedor.configuracion_sistema.sembrar(CONFIGURACION_INICIAL);
+  const articulos = await contenedor.articulos_ayuda.sembrar(ARTICULOS_AYUDA_INICIALES);
+  await contenedor.catalogos.cargar();
+  await contenedor.configuracion_sistema.vigente();
+  return { catalogos, configuracion, articulos };
+}
+
+/** Relee los datos administrables desde MongoDB (útil si hay varias instancias del servidor). */
+export async function recargar_datos_administrables(contenedor: Contenedor): Promise<void> {
+  await contenedor.catalogos.cargar();
+  contenedor.configuracion_sistema.recargar();
 }

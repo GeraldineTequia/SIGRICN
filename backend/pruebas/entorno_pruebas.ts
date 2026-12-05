@@ -5,7 +5,7 @@ import mongoose from 'mongoose';
 import request from 'supertest';
 import type { Express } from 'express';
 import { crear_aplicacion } from '../src/aplicacion_express';
-import { crear_contenedor, type Contenedor } from '../src/composicion/contenedor';
+import { crear_contenedor, preparar_datos_administrables, type Contenedor } from '../src/composicion/contenedor';
 import { cargar_configuracion } from '../src/configuracion/entorno';
 import type { CoincidenciaGeocodificacion, IGeocodificador, ParametrosGeocodificacion } from '../src/dominio/contratos/servicios_externos';
 import { ErrorAplicacion } from '../src/dominio/errores';
@@ -65,6 +65,8 @@ export async function preparar_entorno(): Promise<EntornoPrueba> {
   const correo = new ServicioCorreoMemoria();
   const geocodificador = new GeocodificadorPrueba();
   const contenedor = crear_contenedor(configuracion, { correo, geocodificador });
+  // Igual que el servidor real: siembra la base vacía y carga los catálogos desde MongoDB.
+  await preparar_datos_administrables(contenedor);
   return { aplicacion: crear_aplicacion(contenedor), contenedor, correo, geocodificador };
 }
 

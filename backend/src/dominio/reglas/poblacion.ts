@@ -37,6 +37,7 @@ export function clasificar_grupo_edad(edad: number | null | undefined, fecha_nac
 export interface EstadisticaPoblacion {
   personas_afectadas: number;
   ninos?: number | null;
+  adolescentes?: number | null;
   adultos?: number | null;
   adultos_mayores?: number | null;
   [campo: string]: unknown;
@@ -61,7 +62,7 @@ export const CATEGORIAS_SOLAPABLES = [
 export function validar_estadistica_poblacion(datos: EstadisticaPoblacion): Record<string, string> {
   const errores: Record<string, string> = {};
   const total = datos.personas_afectadas;
-  const suma_grupos = ['ninos', 'adultos', 'adultos_mayores']
+  const suma_grupos = ['ninos', 'adolescentes', 'adultos', 'adultos_mayores']
     .map((campo) => datos[campo])
     .reduce<number>((suma, valor) => suma + (typeof valor === 'number' ? valor : 0), 0);
   if (suma_grupos > total) {

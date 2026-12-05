@@ -1,18 +1,29 @@
 import type { IPublicadorEventos } from '../../dominio/contratos/servicios_externos';
-import type { Registro } from '../../dominio/contratos/repositorio';
+import type { CondicionCampo, Registro } from '../../dominio/contratos/repositorio';
 import { ErrorConflicto, ErrorValidacion } from '../../dominio/errores';
 import { GestorEmergencia } from '../../dominio/estrategias/GestorEmergencia';
 import type { DatosReglaEmergencia } from '../../dominio/estrategias/IEstrategiaEmergencia';
 import { interpretar_estado_almacenado, obtener_estado_emergencia, transicionar_emergencia } from '../../dominio/estados/EstadosEmergencia';
-import { obtener_etiqueta, type EstadoEmergencia } from '../../dominio/reglas/catalogos';
+import { EQUIVALENCIAS_ESTADO_HEREDADO, obtener_etiqueta, type EstadoEmergencia } from '../../dominio/reglas/catalogos';
 import { ESQUEMA_EMERGENCIA, ESQUEMA_TRANSICION_EMERGENCIA } from '../../dominio/validacion/esquemas';
 import { validar_datos } from '../../dominio/validacion/validador';
-import type { ContextoSolicitud } from '../dto/contexto';
+import type { ContextoSolicitud, ParametrosConsulta, RespuestaListado } from '../dto/contexto';
 import type { RepositoriosAplicacion } from '../dto/repositorios';
 import { TODOS_LOS_ROLES, type ServicioAlertas } from './ServicioAlertas';
 import type { ServicioAuditoria } from './ServicioAuditoria';
 import { ServicioEntidad } from './ServicioEntidad';
 import type { ServicioHistorial } from './ServicioHistorial';
+import { es_emergencia_finalizada } from './reglas_relaciones';
+
+/** Valores almacenados que equivalen a "finalizada" (incluye estados heredados documentados). */
+const ESTADOS_FINALIZADOS = ['finalizada', ...Object.entries(EQUIVALENCIAS_ESTADO_HEREDADO).filter(([, estado]) => estado === 'finalizada').map(([valor]) => valor)];
+
+export const MENSAJE_CIERRE_CON_ZONAS = 'No se puede cerrar una emergencia con zonas sin atender';
+
+/** Inicio automático de la atención: lo usa el servicio de asignaciones (HU-010). */
+export interface IInicioAtencionEmergencia {
+  iniciar_atencion_por_asignacion(emergencia_id: string, contexto: ContextoSolicitud): Promise<void>;
+}
 
 /**
  * Emergencias (RF5–RF9).
@@ -21,7 +32,8 @@ import type { ServicioHistorial } from './ServicioHistorial';
  * - State: el campo "estado" NO está en el esquema de PUT/PATCH, por lo que sólo cambia
  *   mediante cambiar_estado(), que aplica las transiciones de las clases de estado.
  */
-export class ServicioEmergencias extends ServicioEntidad {
+export class ServicioEmergencias extends ServicioEntidad implements IInicioAtencionEmergencia {
+  private readonly _repositorios: RepositoriosAplicacion;
   private readonly _gestor: GestorEmergencia;
   private readonly _historial: ServicioHistorial;
   private readonly _alertas: ServicioAlertas;
@@ -73,6 +85,7 @@ export class ServicioEmergencias extends ServicioEntidad {
       auditoria,
       publicador,
     );
+    this._repositorios = repositorios;
     this._gestor = gestor;
     this._historial = historial;
     this._alertas = alertas;
@@ -89,6 +102,10 @@ export class ServicioEmergencias extends ServicioEntidad {
     existente: Registro | null,
     contexto: ContextoSolicitud,
   ): Promise<Record<string, unknown>> {
+    // HU-008: una emergencia finalizada queda como registro histórico y no se edita.
+    if (existente && es_emergencia_finalizada(existente)) {
+      throw new ErrorConflicto('La emergencia está finalizada y no se puede editar.');
+    }
     const resultado = this._gestor.validar_y_preparar(datos as DatosReglaEmergencia);
     const finales: Record<string, unknown> = {
       ...resultado.datos,
@@ -115,6 +132,7 @@ export class ServicioEmergencias extends ServicioEntidad {
       es_estado_heredado: estado_ciclo !== null && estado_ciclo !== registro.estado,
       es_estado_desconocido: estado_ciclo === null,
       transiciones_permitidas: transiciones,
+      es_editable: estado_ciclo !== 'finalizada',
       pendiente_validacion: this._gestor.es_pendiente_validacion(registro),
       estrategia: this._gestor.seleccionar_estrategia(String(registro.tipo ?? '')).nombre,
     };
@@ -151,6 +169,17 @@ export class ServicioEmergencias extends ServicioEntidad {
     }
   }
 
+  /**
+   * Con "abiertas=1" sólo devuelve emergencias no finalizadas: es la lista que se ofrece al donar,
+   * asignar recursos o crear fondos (EP-03, HU-041).
+   */
+  override async listar(parametros: ParametrosConsulta, contexto: ContextoSolicitud, condiciones_extra: CondicionCampo[] = []): Promise<RespuestaListado> {
+    const { abiertas, ...resto } = parametros;
+    const solo_abiertas = abiertas === '1' || abiertas === 'true' || abiertas === true;
+    const extra: CondicionCampo[] = solo_abiertas ? [{ campo: 'estado', operador: 'no_en', valor: ESTADOS_FINALIZADOS }] : [];
+    return super.listar(resto, contexto, [...condiciones_extra, ...extra]);
+  }
+
   /** Cambio de estado mediante el patrón State, con control de concurrencia optimista. */
   async cambiar_estado(id: string, entrada: unknown, contexto: ContextoSolicitud): Promise<Registro> {
     this.exigir_permiso(contexto, 'cambiar_estados');
@@ -158,6 +187,51 @@ export class ServicioEmergencias extends ServicioEntidad {
     if (!validacion.es_valido) throw new ErrorValidacion(validacion.errores);
     const destino = validacion.datos.estado as EstadoEmergencia;
     const registro = await this.obtener_registro(id);
+    if (destino === 'finalizada') await this._exigir_zonas_atendidas(registro.id);
+    const observacion = (validacion.datos.observacion as string | null) ?? null;
+    const actualizado = await this._aplicar_transicion(registro, destino, contexto, observacion);
+    if (destino === 'finalizada') {
+      for (const accion of this._al_finalizar) await accion(registro.id, contexto);
+    }
+    return this.presentar(actualizado, contexto);
+  }
+
+  private readonly _al_finalizar: ((emergencia_id: string, contexto: ContextoSolicitud) => Promise<void>)[] = [];
+
+  /** Registra lo que otros módulos hacen cuando una emergencia se cierra (p. ej. liberar los equipos). */
+  al_finalizar(accion: (emergencia_id: string, contexto: ContextoSolicitud) => Promise<void>): void {
+    this._al_finalizar.push(accion);
+  }
+
+  /**
+   * HU-010: con la primera asignación de recursos, una emergencia "activa" pasa sola a "en atención".
+   * Si ya avanzó (u otra solicitud la cambió al mismo tiempo) no hace nada.
+   */
+  async iniciar_atencion_por_asignacion(emergencia_id: string, contexto: ContextoSolicitud): Promise<void> {
+    const registro = await this.definicion.repositorio.obtener(emergencia_id);
+    if (!registro || interpretar_estado_almacenado(registro.estado) !== 'activa') return;
+    try {
+      await this._aplicar_transicion(registro, 'en_atencion', contexto, 'Cambio automático: primera asignación de recursos.');
+    } catch (error) {
+      if (error instanceof ErrorConflicto) return;
+      throw error;
+    }
+  }
+
+  /** HU-011: sólo se cierra una emergencia cuando todas sus zonas están atendidas completamente. */
+  private async _exigir_zonas_atendidas(emergencia_id: string): Promise<void> {
+    const pendientes = await this._repositorios.zonas.contar([
+      { campo: 'catastrofe_id', operador: 'igual', valor: emergencia_id },
+      { campo: 'estado_atencion', operador: 'no_en', valor: ['atendida_completamente'] },
+    ]);
+    if (pendientes > 0) {
+      throw new ErrorConflicto(
+        `${MENSAJE_CIERRE_CON_ZONAS}: ${pendientes} zona(s) todavía no están atendidas completamente. Actualiza su estado de atención antes de cerrarla.`,
+      );
+    }
+  }
+
+  private async _aplicar_transicion(registro: Registro, destino: EstadoEmergencia, contexto: ContextoSolicitud, observacion: string | null): Promise<Registro> {
     const fecha_cambio = new Date();
     const transicion = transicionar_emergencia(registro.estado, destino, fecha_cambio);
     const cambios: Record<string, unknown> = { estado: transicion.estado_nuevo, actualizado_por: contexto.usuario.id };
@@ -171,7 +245,6 @@ export class ServicioEmergencias extends ServicioEntidad {
     if (!actualizado) {
       throw new ErrorConflicto('El estado de la emergencia cambió mientras se procesaba la solicitud. Recarga y vuelve a intentarlo.');
     }
-    const observacion = (validacion.datos.observacion as string | null) ?? null;
     await this._historial.registrar('emergencias', registro.id, String(registro.estado ?? ''), transicion.estado_nuevo, contexto, observacion);
     await this._auditoria_emergencias.registrar('cambiar_estado', 'emergencias', registro.id, contexto, {
       estado_anterior: registro.estado,
@@ -182,14 +255,14 @@ export class ServicioEmergencias extends ServicioEntidad {
       tipo: 'cambio_estado_emergencia',
       severidad: 'informativa',
       titulo: `${registro.titulo}: ${obtener_etiqueta(transicion.estado_nuevo)}`,
-      mensaje: `Cambio de estado de "${obtener_etiqueta(transicion.estado_anterior)}" a "${obtener_etiqueta(transicion.estado_nuevo)}".`,
+      mensaje: `Cambio de estado de "${obtener_etiqueta(transicion.estado_anterior)}" a "${obtener_etiqueta(transicion.estado_nuevo)}".${observacion ? ` ${observacion}` : ''}`,
       entidad: 'emergencias',
       entidad_id: registro.id,
       roles_destinatarios: TODOS_LOS_ROLES,
       responsable: `${contexto.usuario.nombre} ${contexto.usuario.apellido}`,
       clave_deduplicacion: `cambio_estado:${registro.id}:${transicion.estado_nuevo}`,
     });
-    return this.presentar(actualizado, contexto);
+    return actualizado;
   }
 
   async historial(id: string, contexto: ContextoSolicitud): Promise<Registro[]> {

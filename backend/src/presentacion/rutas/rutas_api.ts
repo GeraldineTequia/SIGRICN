@@ -46,10 +46,16 @@ export function crear_rutas_api(contenedor: Contenedor): Router {
     siguiente();
   }, crear_controlador_eventos(contenedor.publicador, contenedor.autenticacion, configuracion.sesion_inactividad_ms));
 
+  /*
+   * Catálogos: los administrables ("catalogos") se leen de la colección Catalogos de MongoDB;
+   * el resto son valores fijos del dominio de los que depende la lógica (estados, roles, permisos).
+   */
   api.get('/catalogos/valores', consulta, (_solicitud, respuesta) => {
+    const { catalogos, nombres } = contenedor.catalogos.valores_publicos();
     responder(respuesta, {
+      catalogos,
+      nombres_catalogos: nombres,
       roles: catalogo.ROLES,
-      tipos_emergencia: catalogo.TIPOS_EMERGENCIA,
       niveles: catalogo.NIVELES_EMERGENCIA,
       estados_emergencia: catalogo.ESTADOS_EMERGENCIA,
       equivalencias_estado_heredado: catalogo.EQUIVALENCIAS_ESTADO_HEREDADO,
@@ -66,6 +72,33 @@ export function crear_rutas_api(contenedor: Contenedor): Router {
     '/catalogos/ubicaciones',
     asincrono(async (solicitud, respuesta) => responder(respuesta, await contenedor.busqueda.ubicaciones(obtener_contexto(solicitud)))),
   );
+  api.use(
+    '/catalogos/elementos',
+    crear_rutas_entidad(contenedor.catalogos, {
+      mensajes: { creado: 'Elemento agregado al catálogo.', actualizado: 'Elemento del catálogo actualizado.', eliminado: 'Elemento eliminado del catálogo.' },
+    }),
+  );
+
+  /* ------------------- Configuración del sistema y centro de ayuda ------------------- */
+  api.get(
+    '/configuracion/sistema',
+    consulta,
+    asincrono(async (solicitud, respuesta) => responder(respuesta, await contenedor.configuracion_sistema.obtener(obtener_contexto(solicitud)))),
+  );
+  api.patch(
+    '/configuracion/sistema',
+    requerir_permiso('administrar_configuracion'),
+    asincrono(async (solicitud, respuesta) =>
+      responder(respuesta, await contenedor.configuracion_sistema.actualizar(solicitud.body, obtener_contexto(solicitud)), 200, 'Configuración del sistema actualizada.'),
+    ),
+  );
+  api.use(
+    '/articulos-ayuda',
+    crear_rutas_entidad(contenedor.articulos_ayuda, {
+      mensajes: { creado: 'Artículo de ayuda publicado.', actualizado: 'Artículo de ayuda actualizado.', eliminado: 'Artículo de ayuda eliminado.' },
+    }),
+  );
+
   api.get(
     '/busqueda',
     asincrono(async (solicitud, respuesta) => responder(respuesta, await contenedor.busqueda.buscar(leer_parametros(solicitud), obtener_contexto(solicitud)))),
@@ -81,6 +114,11 @@ export function crear_rutas_api(contenedor: Contenedor): Router {
     '/tablero/serie-mensual',
     requerir_permiso('consultar_mapa_y_dashboard'),
     asincrono(async (solicitud, respuesta) => responder(respuesta, await contenedor.tablero.serie_mensual(leer_parametros(solicitud), obtener_contexto(solicitud)))),
+  );
+  api.get(
+    '/tablero/anios',
+    requerir_permiso('consultar_mapa_y_dashboard'),
+    asincrono(async (solicitud, respuesta) => responder(respuesta, await contenedor.tablero.anios_disponibles(leer_parametros(solicitud), obtener_contexto(solicitud)))),
   );
   api.get(
     '/mapa',
@@ -328,6 +366,17 @@ export function crear_rutas_api(contenedor: Contenedor): Router {
   api.use(
     '/fondos',
     crear_rutas_entidad(contenedor.fondos, {
+      rutas_previas: (enrutador) => {
+        enrutador.get(
+          '/resumen',
+          consulta,
+          requerir_permiso('gestionar_recursos_y_fondos'),
+          asincrono(async (solicitud, respuesta) => {
+            const parametros = leer_parametros(solicitud);
+            responder(respuesta, await contenedor.fondos.resumen(obtener_contexto(solicitud), parametros.catastrofe_id));
+          }),
+        );
+      },
       rutas_adicionales: (enrutador) => {
         enrutador.post(
           '/:identificador/movimientos',

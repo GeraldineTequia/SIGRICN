@@ -109,6 +109,21 @@ atendida_completamente → en_atencion (reapertura)`.
 - **SSE** en lugar de WebSocket: comunicación servidor→cliente suficiente, reconexión automática del navegador y uso
   de la misma cookie de sesión.
 - **Sesiones en MongoDB** con `touchAfter` de 60 s y la inactividad controlada por la aplicación, no por la cookie.
+- **Sin datos de negocio fijos en el código.** Las listas que un administrador puede mantener (tipos de emergencia, de
+  necesidad y de donación, métodos, recursos, funciones, orígenes de fondos, condiciones de vulnerabilidad), el equipo,
+  la ayuda y los parámetros operativos (umbrales de prioridad, horas límite, idioma y zona horaria) viven en las
+  colecciones `Catalogos`, `Configuracion_sistema` y `Articulos_ayuda`.
+  - Al iniciar, el servidor siembra **sólo lo que esté vacío** (`infraestructura/persistencia/semillas`) y carga los
+    catálogos en el registro `catalogos_vigentes` del dominio, que usan el validador y `obtener_etiqueta`. Cada
+    5 minutos los relee (por si hay varias instancias) y los recarga al instante tras cada cambio.
+  - El frontend obtiene los mismos datos de `/catalogos/valores` y `/configuracion/sistema` al abrir sesión, llena el
+    mismo registro del dominio (validación idéntica en navegador y servidor) y los recarga cuando llega el evento SSE
+    `catalogos` o `configuracion`.
+  - El `valor` de un elemento es la clave que se guarda en los registros y no se edita; un valor desactivado deja de
+    ofrecerse pero sigue siendo válido en registros existentes. Los elementos `protegido` (Terremoto, Inundación,
+    Avenida torrencial, Monetaria, Especie) sostienen reglas del código y no se desactivan ni eliminan.
+  - Siguen en el código (`dominio/reglas/catalogos.ts`) los estados, roles, transiciones, permisos y tipos de alerta,
+    porque la lógica (State, permisos, alertas) depende de ellos.
 
 ## 7. Contraste
 

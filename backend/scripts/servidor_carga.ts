@@ -7,7 +7,7 @@ import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import mongoose from 'mongoose';
 import { crear_aplicacion } from '../src/aplicacion_express';
-import { crear_contenedor } from '../src/composicion/contenedor';
+import { crear_contenedor, preparar_datos_administrables } from '../src/composicion/contenedor';
 import { cargar_configuracion } from '../src/configuracion/entorno';
 
 (async () => {
@@ -23,7 +23,9 @@ import { cargar_configuracion } from '../src/configuracion/entorno';
     secreto_sesion: crypto.randomBytes(32).toString('hex'),
     clave_cifrado_datos: crypto.randomBytes(32).toString('base64'),
   });
-  const servidor = http.createServer(crear_aplicacion(crear_contenedor(configuracion))).listen(0, '127.0.0.1', () => {
+  const contenedor = crear_contenedor(configuracion);
+  await preparar_datos_administrables(contenedor);
+  const servidor = http.createServer(crear_aplicacion(contenedor)).listen(0, '127.0.0.1', () => {
     console.log(`LISTO ${(servidor.address() as AddressInfo).port}`);
   });
   servidor.keepAliveTimeout = 65_000;

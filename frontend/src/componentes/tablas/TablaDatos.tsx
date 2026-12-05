@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { Paginacion as DatosPaginacion } from '../../tipos/api';
+import { formatear_numero } from '../../utilidades/formato';
 import { Cargando, EstadoVacio } from '../tarjetas/Estados';
 
 export interface ColumnaTabla<T> {
@@ -95,7 +96,7 @@ export function Paginacion({ paginacion, al_cambiar }: { paginacion: DatosPagina
   return (
     <nav className="paginacion" aria-label="Paginación">
       <span>
-        Mostrando {desde}–{hasta} de {paginacion.total.toLocaleString('es-CO')}
+        Mostrando {desde}–{hasta} de {formatear_numero(paginacion.total)}
       </span>
       <div className="grupo_botones">
         <button type="button" className="boton boton_pequeno" onClick={() => al_cambiar(paginacion.pagina - 1)} disabled={paginacion.pagina <= 1}>

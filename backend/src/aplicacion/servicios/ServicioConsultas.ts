@@ -65,6 +65,13 @@ export class ServicioTablero {
     const filtro = this.leer_filtro(parametros);
     return this._cache.obtener(`serie:${anio}:${JSON.stringify(filtro)}`, () => this._repositorios.estadisticas.obtener_serie_mensual(anio, filtro));
   }
+
+  /** Años con emergencias registradas (selector de año del dashboard). */
+  async anios_disponibles(parametros: ParametrosConsulta, contexto: ContextoSolicitud): Promise<number[]> {
+    exigir_consulta(contexto);
+    const filtro = this.leer_filtro(parametros);
+    return this._cache.obtener(`anios:${JSON.stringify(filtro)}`, () => this._repositorios.estadisticas.obtener_anios_con_emergencias(filtro));
+  }
 }
 
 export interface ElementoMapa {
@@ -231,7 +238,8 @@ export class ServicioBusqueda {
     const [emergencias, zonas, recursos, centros] = await Promise.all([
       buscar_en(this._repositorios.emergencias, ['titulo', 'municipio', 'tipo']),
       buscar_en(this._repositorios.zonas, ['direccion', 'barrio', 'municipio']),
-      buscar_en(this._repositorios.recursos, ['descripcion', 'tipo', 'ubicacion_almacen']),
+      // El inventario sólo aparece para quien puede consultarlo (EP-09).
+      tiene_permiso(contexto.usuario.rol, 'gestionar_recursos_y_fondos') ? buscar_en(this._repositorios.recursos, ['descripcion', 'tipo', 'ubicacion_almacen']) : Promise.resolve([]),
       buscar_en(this._repositorios.centros, ['nombre', 'municipio']),
     ]);
     return [

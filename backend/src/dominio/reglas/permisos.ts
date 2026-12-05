@@ -18,6 +18,8 @@ export const PERMISOS = {
   administrar_cuentas: ['funcionario', 'administrador'],
   /** Datos personales e información de vulnerabilidad de personas afectadas (RF15). */
   consultar_datos_restringidos: ['funcionario', 'administrador'],
+  /** Catálogos de negocio, configuración del sistema y artículos de ayuda (colecciones administrables). */
+  administrar_configuracion: ['administrador'],
 } as const satisfies Record<string, readonly Rol[]>;
 
 export type Permiso = keyof typeof PERMISOS;

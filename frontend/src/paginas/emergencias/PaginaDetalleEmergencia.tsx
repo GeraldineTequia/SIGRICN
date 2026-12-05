@@ -191,7 +191,7 @@ export function PaginaDetalleEmergencia() {
                 )}
               </div>
             )}
-            {puede('editar_registros_operativos') && (
+            {puede('editar_registros_operativos') && datos.es_editable !== false && (
               <Link to={`/emergencias/${datos.id}/editar`} className="boton boton_primario boton_grande">
                 <Pencil size={20} aria-hidden="true" /> Editar emergencia
               </Link>
@@ -228,7 +228,10 @@ export function PaginaDetalleEmergencia() {
         <div className="pila">
           {transicion === 'finalizada' && (
             <AvisoEnLinea tono="advertencia">
-              <p>Al finalizar se registrará la fecha de fin y ya no se podrán hacer más transiciones.</p>
+              <p>
+                Sólo se puede cerrar si <strong>todas sus zonas están atendidas completamente</strong>. Al finalizar se registra la fecha de fin, la
+                emergencia ya no se puede editar y deja de recibir donaciones, fondos y asignaciones de recursos.
+              </p>
             </AvisoEnLinea>
           )}
           <div className="campo">

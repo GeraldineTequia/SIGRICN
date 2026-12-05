@@ -21,6 +21,17 @@ export interface OpcionCampo {
   etiqueta: string;
 }
 
+/**
+ * Opciones fijas (valores del dominio) o una función que las calcula al renderizar
+ * (catálogos administrables cargados desde la base de datos).
+ */
+export type FuenteOpciones = readonly OpcionCampo[] | (() => readonly OpcionCampo[]);
+
+export function resolver_opciones(fuente: FuenteOpciones | undefined): readonly OpcionCampo[] {
+  if (!fuente) return [];
+  return typeof fuente === 'function' ? fuente() : fuente;
+}
+
 export interface ReferenciaCampo {
   /** Servicio que lista los registros relacionados. */
   listar: (parametros: ParametrosListado) => Promise<{ elementos: RegistroBase[] }>;
@@ -35,13 +46,15 @@ export interface DefinicionCampo {
   etiqueta: string;
   tipo: TipoControl;
   requerido?: boolean;
-  opciones?: readonly OpcionCampo[];
+  opciones?: FuenteOpciones;
   referencia?: ReferenciaCampo;
   ayuda?: string;
   ancho?: 'completo' | 'medio';
   visible_si?: (datos: Record<string, unknown>) => boolean;
   /** Campo que sólo se envía al crear (p. ej. cantidad inicial de un recurso). */
   solo_creacion?: boolean;
+  /** Campo que sólo se muestra y envía al editar (p. ej. el estado de un fondo). */
+  solo_edicion?: boolean;
   minimo?: number;
   maximo?: number;
   paso?: number;

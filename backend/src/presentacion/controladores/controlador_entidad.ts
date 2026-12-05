@@ -44,7 +44,10 @@ export function crear_rutas_entidad(servicio: ServicioEntidad, opciones: Opcione
     requerir_permiso('crear_registros_operativos'),
     escritura,
     asincrono(async (solicitud, respuesta) => {
-      responder(respuesta, await servicio.crear(solicitud.body, obtener_contexto(solicitud)), 201, mensajes.creado);
+      const creado = await servicio.crear(solicitud.body, obtener_contexto(solicitud));
+      // Un servicio puede explicar un resultado distinto al esperado (p. ej. HU-032: se sumó a un recurso existente).
+      const { mensaje_resultado, ...registro } = creado;
+      responder(respuesta, registro, 201, typeof mensaje_resultado === 'string' ? mensaje_resultado : mensajes.creado);
     }),
   );
   for (const metodo of ['put', 'patch'] as const) {

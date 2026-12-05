@@ -12,6 +12,7 @@ const DETALLE_POBLACION: ReadonlyArray<[string, keyof RegistroBase]> = [
   ['Personas afectadas', 'personas_afectadas'],
   ['Familias afectadas', 'familias_afectadas'],
   ['Niños y niñas', 'ninos'],
+  ['Adolescentes', 'adolescentes'],
   ['Adultos', 'adultos'],
   ['Adultos mayores', 'adultos_mayores'],
   ['Personas con discapacidad', 'personas_discapacidad'],

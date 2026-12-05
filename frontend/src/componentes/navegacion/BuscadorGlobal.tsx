@@ -10,7 +10,7 @@ interface Resultado {
   subtitulo: string;
 }
 
-const RUTAS: Record<string, string> = { emergencias: '/emergencias', zonas: '/zonas', centros: '/centros-donacion', fondos: '/fondos' };
+const RUTAS: Record<string, string> = { emergencias: '/emergencias', zonas: '/zonas', centros: '/centros-donacion', recursos: '/inventario' };
 
 /**
  * Buscador global de la barra superior. Atajo Ctrl+K / ⌘K; navegación con flechas y Enter.

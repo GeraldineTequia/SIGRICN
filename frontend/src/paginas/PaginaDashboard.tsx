@@ -1,17 +1,18 @@
-import { AlertOctagon, CircleCheck, Droplets, Heart, Home, Users } from 'lucide-react';
+import { AlertOctagon, CircleCheck, Heart, Users } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { interpretar_estado_almacenado } from '@dominio/estados/EstadosEmergencia';
 import { EncabezadoPagina, useTituloPagina } from '../componentes/navegacion/DisenoPrincipal';
 import { BarraFiltros } from '../componentes/tablas/Filtros';
 import { BarraProgreso, Cargando, ErrorCarga, EstadoVacio, UltimaActualizacion } from '../componentes/tarjetas/Estados';
 import { GraficoEmergencias } from '../componentes/tarjetas/GraficoEmergencias';
+import { IconoCatalogo } from '../componentes/tarjetas/IconoCatalogo';
 import { Insignia } from '../componentes/tarjetas/Insignia';
 import { TarjetaIndicador } from '../componentes/tarjetas/TarjetaIndicador';
 import { useConsulta } from '../hooks/useConsulta';
 import { useParametrosUrl } from '../hooks/useParametrosUrl';
 import { servicio_tablero } from '../servicios/servicios';
 import type { ConteoAgrupado } from '../tipos/api';
-import { formatear_moneda, formatear_numero } from '../utilidades/formato';
+import { formatear_moneda, formatear_numero, obtener_etiqueta } from '../utilidades/formato';
 import { OPCIONES } from './campos_comunes';
 
 const ENTIDADES_TABLERO = ['emergencias', 'zonas', 'poblacion', 'necesidades', 'recursos', 'asignaciones', 'donaciones', 'fondos', 'centros', 'recursos_humanos'];
@@ -30,10 +31,13 @@ function contar_por_ciclo(conteos: ConteoAgrupado[]): Record<string, number> {
 export function PaginaDashboard() {
   useTituloPagina('Centro de mando');
   const [filtros, establecer_filtros] = useParametrosUrl();
-  const anio = filtros.anio ?? String(new Date().getFullYear());
   const parametros = { ...filtros };
   delete parametros.anio;
   const indicadores = useConsulta((automatica) => servicio_tablero.indicadores(parametros, automatica), [JSON.stringify(parametros)], ENTIDADES_TABLERO);
+  // Años con emergencias registradas, calculados en MongoDB con los mismos filtros del tablero.
+  const anios_disponibles = useConsulta((automatica) => servicio_tablero.anios(parametros, automatica), [JSON.stringify(parametros)], ['emergencias']);
+  // Año del gráfico: el elegido; si no hay, el más reciente con datos; sin datos, el año en curso.
+  const anio = filtros.anio ?? String(anios_disponibles.datos?.[0] ?? new Date().getFullYear());
   const serie = useConsulta((automatica) => servicio_tablero.serie_mensual({ ...parametros, anio }, automatica), [JSON.stringify(parametros), anio], ['emergencias']);
 
   const datos = indicadores.datos;
@@ -46,7 +50,8 @@ export function PaginaDashboard() {
   const donaciones_registradas = (datos?.donaciones ?? []).reduce((suma, grupo) => suma + Number(grupo.cantidad ?? 0), 0);
   const valor_donaciones = (datos?.donaciones ?? []).reduce((suma, grupo) => suma + Number(grupo.valor_total ?? 0), 0);
   const donaciones_confirmadas = (datos?.donaciones ?? []).filter((grupo) => grupo.clave.endsWith('|confirmada')).reduce((suma, grupo) => suma + Number(grupo.cantidad ?? 0), 0);
-  const anios = Array.from({ length: 6 }, (_, indice) => String(new Date().getFullYear() - indice));
+  // El año elegido se conserva en la lista aunque no tenga datos con los filtros actuales.
+  const anios = [...new Set([...(anios_disponibles.datos ?? []).map(String), anio])].sort((a, b) => Number(b) - Number(a));
 
   return (
     <>
@@ -96,7 +101,7 @@ export function PaginaDashboard() {
               icono={<Heart size={20} />}
               tono="primario"
               detalle={`${formatear_numero(donaciones_registradas)} registradas · ${formatear_numero(donaciones_confirmadas)} confirmadas`}
-              enlace="/fondos"
+              enlace="/donaciones"
               etiqueta_accion="ver donaciones"
             />
             <TarjetaIndicador
@@ -160,8 +165,8 @@ export function PaginaDashboard() {
                       {datos.necesidades.criticas_pendientes.map((necesidad) => (
                         <li key={necesidad.id}>
                           <span className="fila" style={{ gap: 8 }}>
-                            {necesidad.tipo.includes('Agua') ? <Droplets size={16} aria-hidden="true" /> : <Home size={16} aria-hidden="true" />}
-                            {necesidad.tipo}
+                            <IconoCatalogo tipo="tipos_necesidad" valor={necesidad.tipo} />
+                            {obtener_etiqueta(necesidad.tipo)}
                           </span>
                           <Insignia valor={necesidad.prioridad} prefijo="Prioridad" />
                         </li>

@@ -2,6 +2,7 @@ import { Clock } from 'lucide-react';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { Link, Navigate, Outlet, useLocation } from 'react-router-dom';
 import type { Permiso } from '@dominio/reglas/permisos';
+import { ProveedorDatosSistema } from '../../contextos/ContextoDatosSistema';
 import { useSesion } from '../../contextos/ContextoSesion';
 import { leer_preferencia, guardar_preferencia } from '../../utilidades/almacenamiento_local';
 import { Modal } from '../formularios/Modal';
@@ -54,7 +55,10 @@ function AvisoInactividad() {
   );
 }
 
-/** Estructura de las páginas autenticadas (mockup): barra lateral + barra superior + contenido. */
+/**
+ * Estructura de las páginas autenticadas (mockup): barra lateral + barra superior + contenido.
+ * Antes de mostrarlas se cargan los catálogos y la configuración del sistema desde la base.
+ */
 export function DisenoPrincipal() {
   const { usuario, cargando } = useSesion();
   const ubicacion = useLocation();
@@ -68,6 +72,7 @@ export function DisenoPrincipal() {
   if (!usuario) return <Navigate to="/iniciar-sesion" replace state={{ desde: `${ubicacion.pathname}${ubicacion.search}` }} />;
 
   return (
+    <ProveedorDatosSistema>
     <ContextoTitulo.Provider value={establecer_titulo}>
       <a href="#contenido" className="saltar_contenido">
         Saltar al contenido
@@ -93,6 +98,7 @@ export function DisenoPrincipal() {
       </div>
       <AvisoInactividad />
     </ContextoTitulo.Provider>
+    </ProveedorDatosSistema>
   );
 }
 

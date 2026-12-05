@@ -16,6 +16,8 @@ import type { RepositoriosAplicacion } from '../dto/repositorios';
 import { ROLES_OPERATIVOS, type ServicioAlertas } from './ServicioAlertas';
 import type { ServicioAuditoria } from './ServicioAuditoria';
 import { ServicioEntidad } from './ServicioEntidad';
+import type { IFondosDonaciones } from './ServicioFondos';
+import { exigir_emergencia_abierta } from './reglas_relaciones';
 import type { ServicioHistorial } from './ServicioHistorial';
 
 export function crear_servicio_centros(
@@ -53,8 +55,15 @@ const ESTADOS_DONACION_EDITABLES = ['registrada', 'en_verificacion'];
  */
 export class ServicioDonaciones extends ServicioEntidad {
   private readonly _historial: ServicioHistorial;
+  private readonly _fondos: IFondosDonaciones | null;
 
-  constructor(repositorios: RepositoriosAplicacion, auditoria: ServicioAuditoria, publicador: IPublicadorEventos, historial: ServicioHistorial) {
+  constructor(
+    repositorios: RepositoriosAplicacion,
+    auditoria: ServicioAuditoria,
+    publicador: IPublicadorEventos,
+    historial: ServicioHistorial,
+    fondos: IFondosDonaciones | null = null,
+  ) {
     super(
       {
         entidad: 'donaciones',
@@ -77,6 +86,12 @@ export class ServicioDonaciones extends ServicioEntidad {
         campo_fecha: 'fecha',
         // Datos personales del donante: el rol usuario no los recibe.
         campos_restringidos: ['usuario_id', 'donante_nombre', 'registrado_por'],
+        // El frontend no duplica las reglas: recibe qué transiciones admite cada donación y si se puede editar.
+        enriquecer: (registro) => ({
+          ...registro,
+          transiciones_permitidas: [...(TRANSICIONES_DONACION[String(registro.estado)] ?? [])],
+          es_editable: ESTADOS_DONACION_EDITABLES.includes(String(registro.estado)),
+        }),
         relaciones: [
           { campo: 'catastrofe_id', repositorio: repositorios.emergencias, nombre: 'La emergencia' },
           { campo: 'centro_donacion_id', repositorio: repositorios.centros, nombre: 'El centro de donación' },
@@ -87,6 +102,10 @@ export class ServicioDonaciones extends ServicioEntidad {
             throw new ErrorConflicto(
               `Una donación en estado "${obtener_etiqueta(String(existente.estado))}" no se puede editar; registra una anulación si corresponde.`,
             );
+          }
+          // EP-03 / HU-041: no se dona a una emergencia finalizada.
+          if (!existente || String(datos.catastrofe_id) !== String(existente.catastrofe_id)) {
+            await exigir_emergencia_abierta(repositorios.emergencias, datos.catastrofe_id);
           }
           const errores: Record<string, string> = {};
           if (datos.tipo === 'Monetaria') {
@@ -109,6 +128,7 @@ export class ServicioDonaciones extends ServicioEntidad {
       publicador,
     );
     this._historial = historial;
+    this._fondos = fondos;
   }
 
   async cambiar_estado(id: string, entrada: unknown, contexto: ContextoSolicitud): Promise<Registro> {
@@ -128,6 +148,19 @@ export class ServicioDonaciones extends ServicioEntidad {
       establecer: { estado: destino },
     });
     if (!actualizada) throw new ErrorConflicto('La donación cambió mientras se procesaba la solicitud.');
+    // HU-048: confirmar suma la donación al fondo de su emergencia; anular una confirmada la retira.
+    // Si el fondo no acepta el cambio, la donación vuelve a su estado anterior y se informa el motivo.
+    if (this._fondos && (destino === 'confirmada' || donacion.estado === 'confirmada')) {
+      try {
+        if (destino === 'confirmada') await this._fondos.ingresar_donacion(actualizada, contexto);
+        else await this._fondos.revertir_donacion(actualizada, contexto);
+      } catch (error) {
+        await this.definicion.repositorio.actualizar_si(donacion.id, [{ campo: 'estado', operador: 'igual', valor: destino }], {
+          establecer: { estado: donacion.estado },
+        });
+        throw error;
+      }
+    }
     await this._historial.registrar('donaciones', donacion.id, String(donacion.estado), destino, contexto, (validacion.datos.observacion as string) ?? null);
     this.notificar_cambio_estado(donacion.id);
     return this.presentar(actualizada, contexto);
