@@ -25,5 +25,8 @@ export interface RepositoriosAplicacion {
   alertas: IRepositorioEntidad;
   lecturas_alertas: IRepositorioEntidad;
   auditoria: IRepositorioEntidad;
+  catalogos: IRepositorioEntidad;
+  configuracion_sistema: IRepositorioEntidad;
+  articulos_ayuda: IRepositorioEntidad;
   estadisticas: IRepositorioEstadisticas;
 }

@@ -1,8 +1,19 @@
 import { AlertCircle } from 'lucide-react';
 import { useEffect, useId, useState, type ReactNode } from 'react';
-import { a_fecha_local, desde_fecha_local } from '../../utilidades/formato';
+import { useSuscripcionCatalogos } from '../../contextos/ContextoDatosSistema';
+import { a_fecha_local, desde_fecha_local, obtener_etiqueta } from '../../utilidades/formato';
 import type { RegistroBase } from '../../tipos/api';
-import type { DefinicionCampo } from './tipos_formulario';
+import { resolver_opciones, type DefinicionCampo, type OpcionCampo } from './tipos_formulario';
+
+/**
+ * Agrega a las opciones los valores ya guardados que dejaron de ofrecerse (elementos de catálogo
+ * desactivados), para que un registro existente se pueda editar sin perder su valor.
+ */
+function con_valores_guardados(opciones: readonly OpcionCampo[], valor: unknown): readonly OpcionCampo[] {
+  const guardados = (Array.isArray(valor) ? valor : [valor]).filter((elemento): elemento is string => typeof elemento === 'string' && elemento !== '');
+  const faltantes = guardados.filter((guardado) => !opciones.some((opcion) => opcion.valor === guardado));
+  return faltantes.length === 0 ? opciones : [...opciones, ...faltantes.map((faltante) => ({ valor: faltante, etiqueta: `${obtener_etiqueta(faltante)} (inactivo)` }))];
+}
 
 interface PropiedadesCampo {
   definicion: DefinicionCampo;
@@ -95,7 +106,9 @@ function SelectorReferencia({ id, definicion, valor, datos, al_cambiar, deshabil
 
 /** Control de formulario según su definición declarativa. */
 export function Campo({ definicion, valor, error, datos, al_cambiar, deshabilitado }: PropiedadesCampo) {
+  useSuscripcionCatalogos();
   const id = useId();
+  const opciones = con_valores_guardados(resolver_opciones(definicion.opciones), valor);
   const descripcion = error ? `${id}-error` : definicion.ayuda ? `${id}-ayuda` : undefined;
   const comunes = {
     id,
@@ -136,7 +149,7 @@ export function Campo({ definicion, valor, error, datos, al_cambiar, deshabilita
       control = (
         <select {...comunes} value={String(valor ?? '')} onChange={(evento) => cambiar(evento.target.value || null)}>
           <option value="">Selecciona una opción</option>
-          {(definicion.opciones ?? []).map((opcion) => (
+          {opciones.map((opcion) => (
             <option key={opcion.valor} value={opcion.valor}>
               {opcion.etiqueta}
             </option>
@@ -153,7 +166,7 @@ export function Campo({ definicion, valor, error, datos, al_cambiar, deshabilita
             {definicion.requerido && <span className="requerido"> *</span>}
           </span>
           <div className="opciones_chip" role="radiogroup" aria-labelledby={`${id}-etiqueta`}>
-            {(definicion.opciones ?? []).map((opcion) => (
+            {opciones.map((opcion) => (
               <button key={opcion.valor} type="button" role="radio" className="chip" aria-checked={valor === opcion.valor} onClick={() => cambiar(opcion.valor)} disabled={deshabilitado}>
                 {opcion.etiqueta}
               </button>
@@ -174,7 +187,7 @@ export function Campo({ definicion, valor, error, datos, al_cambiar, deshabilita
             {definicion.etiqueta}
           </legend>
           <div className="lista_casillas">
-            {(definicion.opciones ?? []).map((opcion) => (
+            {opciones.map((opcion) => (
               <label key={opcion.valor} className="casilla">
                 <input
                   type="checkbox"

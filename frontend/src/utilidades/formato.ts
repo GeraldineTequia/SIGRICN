@@ -1,15 +1,15 @@
 import { obtener_etiqueta } from '@dominio/reglas/catalogos';
+import { idioma_vigente, zona_horaria_vigente } from './configuracion_regional';
 
+/** Etiqueta legible: catálogos administrables (MongoDB) primero, luego valores fijos del dominio. */
 export { obtener_etiqueta };
-
-const ZONA_HORARIA = 'America/Bogota';
 
 export function formatear_fecha(valor: unknown, con_hora = false): string {
   if (!valor) return '—';
   const fecha = new Date(String(valor));
   if (Number.isNaN(fecha.getTime())) return String(valor);
-  return fecha.toLocaleString('es-CO', {
-    timeZone: ZONA_HORARIA,
+  return fecha.toLocaleString(idioma_vigente(), {
+    timeZone: zona_horaria_vigente(),
     day: 'numeric',
     month: 'short',
     year: 'numeric',
@@ -18,14 +18,14 @@ export function formatear_fecha(valor: unknown, con_hora = false): string {
 }
 
 export function formatear_numero(valor: unknown): string {
-  return typeof valor === 'number' && Number.isFinite(valor) ? valor.toLocaleString('es-CO') : '—';
+  return typeof valor === 'number' && Number.isFinite(valor) ? valor.toLocaleString(idioma_vigente()) : '—';
 }
 
 /** Montos en pesos colombianos enteros (COP). */
 export function formatear_moneda(valor: unknown, compacto = false): string {
   if (typeof valor !== 'number' || !Number.isFinite(valor)) return '—';
-  if (compacto && Math.abs(valor) >= 1_000_000) return `$${(valor / 1_000_000).toLocaleString('es-CO', { maximumFractionDigits: 1 })} M`;
-  return `$${valor.toLocaleString('es-CO')}`;
+  if (compacto && Math.abs(valor) >= 1_000_000) return `$${(valor / 1_000_000).toLocaleString(idioma_vigente(), { maximumFractionDigits: 1 })} M`;
+  return `$${valor.toLocaleString(idioma_vigente())}`;
 }
 
 export function iniciales(nombre: string, apellido = ''): string {

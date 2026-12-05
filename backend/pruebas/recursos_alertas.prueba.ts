@@ -108,9 +108,16 @@ describe('RF17, RF20, RF21 · Recursos y asignaciones', () => {
   });
 
   it('filtra por disponibilidad calculada (RF21)', async () => {
-    const respuesta = await usuario.get('/api/recursos?disponibilidad=disponible');
+    const respuesta = await funcionario.get('/api/recursos?disponibilidad=disponible');
     expect(respuesta.body.datos).toHaveLength(1);
-    expect((await usuario.get('/api/recursos?disponibilidad=agotado')).body.datos).toHaveLength(0);
+    expect((await funcionario.get('/api/recursos?disponibilidad=agotado')).body.datos).toHaveLength(0);
+  });
+
+  it('EP-09 / HU-033: el inventario sólo lo consultan funcionario y administrador', async () => {
+    expect((await usuario.get('/api/recursos')).status).toBe(403);
+    expect((await usuario.get('/api/asignaciones')).status).toBe(403);
+    expect((await usuario.get('/api/recursos-humanos')).status).toBe(403);
+    expect((await usuario.get(`/api/recursos/${recurso_id}/movimientos`)).status).toBe(403);
   });
 
   it('recursos humanos: un equipo disponible no se asigna dos veces', async () => {

@@ -46,6 +46,7 @@ export function PaginaEmergencias() {
       ruta_nuevo="/emergencias/nueva"
       ruta_detalle={(fila) => `/emergencias/${fila.id}`}
       ruta_edicion={(fila) => `/emergencias/${fila.id}/editar`}
+      puede_editar_fila={(fila) => fila.es_editable !== false}
       texto_boton_nuevo="Registrar emergencia"
       mensaje_eliminar={(fila) => `Se eliminará la emergencia «${fila.titulo}». Si tiene zonas, población, necesidades, donaciones o recursos asociados, el sistema bloqueará la eliminación para proteger la integridad.`}
       filtros={[

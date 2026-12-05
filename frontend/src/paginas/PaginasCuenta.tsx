@@ -1,17 +1,20 @@
 import { BookOpen, Lock, Mail, Search, Shield, ShieldCheck, User } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { PERMISOS, type Permiso } from '@dominio/reglas/permisos';
 import { BotonEnProceso } from '../componentes/formularios/DialogoConfirmacion';
 import { EncabezadoPagina, useTituloPagina } from '../componentes/navegacion/DisenoPrincipal';
-import { AvisoEnLinea, EstadoVacio, UltimaActualizacion } from '../componentes/tarjetas/Estados';
+import { AvisoEnLinea, Cargando, ErrorCarga, EstadoVacio, UltimaActualizacion } from '../componentes/tarjetas/Estados';
 import { Insignia } from '../componentes/tarjetas/Insignia';
 import { useAvisos } from '../contextos/ContextoAvisos';
+import { useDatosSistema } from '../contextos/ContextoDatosSistema';
 import { useSesion, useUsuarioActual } from '../contextos/ContextoSesion';
 import { useTema } from '../contextos/ContextoTema';
 import { useTiempoReal } from '../contextos/ContextoTiempoReal';
-import { servicio_autenticacion } from '../servicios/servicios';
+import { useConsulta } from '../hooks/useConsulta';
+import { servicio_articulos_ayuda, servicio_autenticacion } from '../servicios/servicios';
 import { guardar_preferencia, leer_preferencia } from '../utilidades/almacenamiento_local';
+import { nombre_idioma } from '../utilidades/configuracion_regional';
 import { formatear_fecha, iniciales, obtener_etiqueta } from '../utilidades/formato';
 
 const MODULOS_POR_PERMISO: Partial<Record<Permiso, string>> = {
@@ -21,6 +24,7 @@ const MODULOS_POR_PERMISO: Partial<Record<Permiso, string>> = {
   gestionar_recursos_y_fondos: 'Recursos, asignaciones y fondos',
   administrar_cuentas: 'Usuarios y roles',
   consultar_datos_restringidos: 'Datos personales restringidos',
+  administrar_configuracion: 'Catálogos, configuración y ayuda',
 };
 
 /**
@@ -150,6 +154,7 @@ export function PaginaConfiguracion() {
   const { estado_conexion, ultima_sincronizacion } = useTiempoReal();
   const { inactividad_minutos } = useSesion();
   const { mostrar_aviso } = useAvisos();
+  const { configuracion } = useDatosSistema();
   const [lateral, establecer_lateral] = useState<boolean>(() => leer_preferencia('lateral_colapsada', false));
   return (
     <>
@@ -171,7 +176,10 @@ export function PaginaConfiguracion() {
               Último cambio recibido <strong>{ultima_sincronizacion ? formatear_fecha(ultima_sincronizacion, true) : 'Sin cambios desde que abriste la sesión'}</strong>
             </li>
             <li>
-              Idioma · zona horaria · moneda <strong>Español (Colombia) · America/Bogota · COP</strong>
+              Idioma · zona horaria · moneda{' '}
+              <strong>
+                {nombre_idioma(configuracion.idioma)} · {configuracion.zona_horaria} · {configuracion.moneda}
+              </strong>
             </li>
           </ul>
         </section>
@@ -196,25 +204,21 @@ export function PaginaConfiguracion() {
   );
 }
 
-const ARTICULOS_AYUDA = [
-  { titulo: 'Registrar una emergencia', texto: 'Emergencias → «Registrar emergencia». Completa los campos obligatorios; si el tipo es terremoto, indica la magnitud (mínimo 5.0). Busca la dirección y confirma el marcador.' },
-  { titulo: 'Cambiar el estado de una emergencia', texto: 'En el detalle, usa «Cambiar estado». El ciclo es activa → en atención → controlada → finalizada; las demás transiciones se rechazan.' },
-  { titulo: 'Ubicar un registro en el mapa', texto: 'Escribe país, departamento, municipio, barrio y dirección; pulsa «Buscar dirección», elige la coincidencia, ajusta el marcador si es necesario y «Confirmar ubicación». Si no hay resultados, señala el lugar o guarda como pendiente.' },
-  { titulo: 'Clasificar población', texto: 'Zonas → pestaña «Población». Los grupos de edad no pueden superar el total; las personas sin edad quedan pendientes en «Población afectada».' },
-  { titulo: 'Asignar recursos', texto: 'La gestión de recursos comprueba la disponibilidad antes de registrar una operación.' },
-  { titulo: 'Registrar movimientos de fondos', texto: 'Fondos → selecciona el fondo → «Registrar movimiento». Un gasto puede ejecutar un compromiso sin descontarlo dos veces.' },
-  { titulo: 'Generar reporte PDF', texto: 'Informes → Reportes PDF. Elige categorías y filtros. El reporte incluye sólo lo que tu rol puede consultar.' },
-  { titulo: 'Glosario', texto: 'Afectación: porcentaje del área dañada. Atención: estado del trabajo en la zona. Disponibilidad: existencias frente al mínimo operativo. Prioridad: urgencia definida por el funcionario. Vulnerabilidad: condición que exige atención especial.' },
-  { titulo: 'Documentación técnica', texto: 'Arquitectura, base de datos, configuración, integraciones, instalación y mantenimiento están en README.md y en la carpeta docs/ del proyecto.' },
-];
-
 export function PaginaAyuda() {
   useTituloPagina('Ayuda y documentación', 'E · Cuenta, sistema y soporte');
   const [busqueda, establecer_busqueda] = useState('');
-  const resultados = useMemo(() => {
-    const texto = busqueda.trim().toLowerCase();
-    return texto ? ARTICULOS_AYUDA.filter((articulo) => `${articulo.titulo} ${articulo.texto}`.toLowerCase().includes(texto)) : ARTICULOS_AYUDA;
+  const [texto_consulta, establecer_texto_consulta] = useState('');
+  // La búsqueda se hace en MongoDB (colección Articulos_ayuda), esperando a que el usuario deje de escribir.
+  useEffect(() => {
+    const temporizador = window.setTimeout(() => establecer_texto_consulta(busqueda.trim()), 300);
+    return () => window.clearTimeout(temporizador);
   }, [busqueda]);
+  const articulos = useConsulta(
+    (automatica) => servicio_articulos_ayuda.listar({ limite: 100, orden: 'orden', ...(texto_consulta ? { busqueda: texto_consulta } : {}) }, automatica),
+    [texto_consulta],
+    ['articulos_ayuda'],
+  );
+  const resultados = articulos.datos?.elementos ?? [];
   return (
     <>
       <EncabezadoPagina titulo="Ayuda y documentación" descripcion="Guías y referencia operativa / técnica." migas={[{ texto: 'E · Cuenta, sistema y soporte' }, { texto: 'Ayuda' }]} />
@@ -226,21 +230,27 @@ export function PaginaAyuda() {
             <Search size={20} aria-hidden="true" />
           </div>
         </div>
-        <p aria-live="polite" className="texto_suave">
-          {resultados.length} guía(s) encontrada(s).
-        </p>
-        {resultados.length === 0 ? (
+        {articulos.error ? (
+          <ErrorCarga mensaje={articulos.error} codigo={articulos.codigo_error} al_reintentar={articulos.recargar} />
+        ) : !articulos.datos ? (
+          <Cargando texto="Cargando guías…" />
+        ) : (
+          <p aria-live="polite" className="texto_suave">
+            {resultados.length} guía(s) encontrada(s).
+          </p>
+        )}
+        {!articulos.datos ? null : resultados.length === 0 ? (
           <EstadoVacio texto="No encontramos guías con ese texto." />
         ) : (
           <ul className="lista_tarjetas">
             {resultados.map((articulo) => (
-              <li key={articulo.titulo}>
+              <li key={articulo.id}>
                 <details className="tarjeta_lista" style={{ display: 'block' }}>
                   <summary style={{ cursor: 'pointer', fontWeight: 700, color: 'var(--color_titulo)' }}>
                     <BookOpen size={16} aria-hidden="true" style={{ display: 'inline', marginRight: 8 }} />
                     {articulo.titulo}
                   </summary>
-                  <p style={{ marginTop: 8 }}>{articulo.texto}</p>
+                  <p style={{ marginTop: 8, whiteSpace: 'pre-line' }}>{articulo.contenido}</p>
                 </details>
               </li>
             ))}
@@ -252,27 +262,33 @@ export function PaginaAyuda() {
   );
 }
 
+/** Equipo, institución y tecnologías: se leen de la configuración del sistema (MongoDB). */
 export function PaginaEquipo() {
   useTituloPagina('Equipo de desarrollo', 'E · Cuenta, sistema y soporte');
+  const { configuracion } = useDatosSistema();
   return (
     <>
-      <EncabezadoPagina titulo="Equipo de desarrollo" descripcion="Politécnico Colombiano Jaime Isaza Cadavid · 2026" migas={[{ texto: 'E · Cuenta, sistema y soporte' }, { texto: 'Equipo' }]} />
+      <EncabezadoPagina titulo="Equipo de desarrollo" descripcion={configuracion.institucion} migas={[{ texto: 'E · Cuenta, sistema y soporte' }, { texto: 'Equipo' }]} />
       <div className="dos_columnas">
         <section className="tarjeta pila">
-          <ul className="lista_resumen">
-            {['Mateo Monsalve Pino', 'Nataly Iriarte Castillo', 'Jesber Nair Quinto Cordoba', 'Juan Andres Garcia Sepulveda', 'Maria Geraldine Tequia Rivera'].map((nombre) => (
-              <li key={nombre}>{nombre}</li>
-            ))}
-          </ul>
-          <Insignia tono="advertencia" texto="SGRICN · Proyecto académico 2026" sin_icono />
+          {configuracion.integrantes_equipo.length === 0 ? (
+            <EstadoVacio texto="Aún no se registran integrantes del equipo." />
+          ) : (
+            <ul className="lista_resumen">
+              {configuracion.integrantes_equipo.map((nombre) => (
+                <li key={nombre}>{nombre}</li>
+              ))}
+            </ul>
+          )}
+          {configuracion.descripcion_equipo && <Insignia tono="advertencia" texto={configuracion.descripcion_equipo} sin_icono />}
         </section>
         <aside className="panel_control">
           <div className="tarjeta pila">
             <h2 className="fila">
               <ShieldCheck size={20} aria-hidden="true" /> Tecnologías
             </h2>
-            <p>MongoDB · Mongoose · Node.js · Express · TypeScript · React · Vite · Leaflet · OpenStreetMap · Chart.js · PDFKit</p>
-            <p className="texto_suave">Arquitectura en capas · patrones Strategy y State · RF1–RF24 · RNF1–RNF15</p>
+            {configuracion.tecnologias && <p>{configuracion.tecnologias}</p>}
+            {configuracion.arquitectura && <p className="texto_suave">{configuracion.arquitectura}</p>}
             <Link to="/ayuda" className="boton boton_primario">
               Ver documentación técnica
             </Link>

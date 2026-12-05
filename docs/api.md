@@ -57,12 +57,32 @@ Lectura: U F A (salvo donde se indica). Escritura: F A.
 | `/personas-afectadas` | `catastrofe_id, zona_id, familia_id, grupo_edad` | **Sólo F A**; clasificación automática; documento, condiciones y observaciones cifrados | `GET /resumen` (U F A, agregado) |
 | `/necesidades` | `catastrofe_id, zona_id, ambito, tipo, prioridad, estado` | Destinatario según ámbito, misma emergencia, sin duplicados abiertos | — |
 | `/centros-donacion` | `departamento, municipio, estado` | Ubicación por dirección; no se elimina con donaciones | — |
-| `/donaciones` | `catastrofe_id, centro_donacion_id, tipo, estado, metodo_pago, desde, hasta` | Inicia `registrada`; nunca se confirma automáticamente; donante oculto para U | `PATCH /:id/estado` |
+| `/donaciones` | `catastrofe_id, centro_donacion_id, tipo, estado, metodo_pago, desde, hasta` | Inicia `registrada`; nunca se confirma automáticamente; donante oculto para U. Cada donación incluye `transiciones_permitidas` y `es_editable` (calculados en el servidor) | `PATCH /:id/estado` |
 | `/reportes-ciudadanos` | `tipo, estado, departamento, municipio, catastrofe_id, desde, hasta` | Inicia `pendiente` | `PATCH /:id/estado`; `POST /:id/evidencia` (multipart `evidencia`, JPG/PNG/PDF ≤ 5 MB); `GET /:id/evidencia` (F A) |
 | `/recursos` | `tipo, estado, organizacion_responsable, departamento, municipio, ubicacion_almacen, catastrofe_id, disponibilidad` | Cantidad inicial sólo al crear; no se elimina con movimientos | `POST /:id/movimientos` `{tipo: ingreso\|agotamiento, cantidad, motivo, clave_idempotencia}`; `GET /:id/movimientos` |
 | `/asignaciones` | `recurso_id, catastrofe_id, zona_id, estado, desde, hasta` | POST atómico (no supera existencias) e idempotente; PUT/PATCH sólo `responsable, fecha, observaciones`; DELETE = **anular** | `POST /:id/movimientos` `{tipo: entrega\|devolucion, cantidad, clave_idempotencia}` |
 | `/recursos-humanos` | `funcion, entidad, disponibilidad, catastrofe_id, zona_id` | Teléfono oculto para U | `PUT /:id/asignacion` `{catastrofe_id, zona_id}`; `DELETE /:id/asignacion` |
 | `/fondos` | `catastrofe_id, origen, estado` | Monto asignado sólo al crear (COP enteros); no se elimina con movimientos | `POST /:id/movimientos` `{tipo, monto?, concepto, movimiento_relacionado_id?, sentido?, clave_idempotencia}`; `GET /:id/movimientos` |
+
+## Catálogos, configuración y ayuda (colecciones administrables)
+
+Las listas de negocio, los datos del equipo, los parámetros operativos y los artículos de ayuda se guardan en MongoDB
+y se siembran automáticamente la primera vez que arranca el servidor (sólo lo que esté vacío). Escritura: **sólo A**
+(permiso `administrar_configuracion`).
+
+| Método | Ruta | Acceso | Descripción |
+|---|---|---|---|
+| GET | `/catalogos/elementos` | A | Elementos de catálogo (filtro `tipo`; búsqueda en `valor, etiqueta`; orden `orden, etiqueta, valor`) |
+| POST | `/catalogos/elementos` | A | `{tipo, valor, etiqueta, orden?, icono?, activo?}`. Rechaza valores repetidos en el mismo catálogo (sin distinguir tildes ni mayúsculas) |
+| PUT/PATCH | `/catalogos/elementos/:id` | A | `{etiqueta, orden, icono, activo}`. El `valor` no se edita. Los elementos `protegido` no se desactivan |
+| DELETE | `/catalogos/elementos/:id` | A | 409 si es protegido o si algún registro usa el valor (en ese caso se desactiva) |
+| GET | `/configuracion/sistema` | U F A | Institución, equipo, tecnologías, idioma, zona horaria, umbrales de prioridad, horas límite sin atención y `moneda` (fija: COP) |
+| PATCH | `/configuracion/sistema` | A | Cualquier subconjunto de los campos anteriores salvo `moneda`; valida zona horaria IANA y código de idioma |
+| GET | `/articulos-ayuda` | U F A | Artículos publicados (A ve también los ocultos); `busqueda` en título y contenido |
+| POST/PUT/PATCH/DELETE | `/articulos-ayuda[/:id]` | A | `{titulo, contenido, orden?, activo?}` |
+
+Tipos de catálogo: `tipos_emergencia`, `tipos_necesidad`, `tipos_donacion`, `metodos_donacion`, `tipos_donacion_centro`,
+`tipos_recurso_material`, `funciones_recurso_humano`, `origenes_fondo`, `condiciones_vulnerabilidad`.
 
 Tipos de movimiento de fondos: `compromiso`, `gasto` (directo o ejecutando un compromiso), `anulacion_compromiso`,
 `anulacion_gasto`, `ajuste_asignacion` (`sentido: aumento|reduccion`).
@@ -73,9 +93,10 @@ Tipos de movimiento de fondos: `compromiso`, `gasto` (directo o ejecutando un co
 |---|---|---|---|
 | GET | `/tablero/indicadores` | U F A | Indicadores desde MongoDB (filtros `departamento, municipio, tipo, nivel_emergencia, estado, desde, hasta`) |
 | GET | `/tablero/serie-mensual` | U F A | Emergencias por mes y tipo (`anio` + filtros) |
+| GET | `/tablero/anios` | U F A | Años con emergencias registradas (descendente), con los mismos filtros del tablero |
 | GET | `/mapa` | U F A | Elementos de `capas=emergencias,zonas,centros` con filtros `departamento, municipio, nivel, estado, catastrofe_id`; `punto` sólo si la ubicación está confirmada |
 | GET | `/busqueda?q=` | U F A | Búsqueda global (emergencias, zonas, recursos, centros) |
-| GET | `/catalogos/valores` | U F A | Catálogos, permisos, rangos de edad, regla de magnitud |
+| GET | `/catalogos/valores` | U F A | `catalogos` (listas administrables leídas de la colección `Catalogos`, con `activo`, `orden`, `icono`, `protegido`), `nombres_catalogos` y valores fijos del dominio: roles, niveles, estados, permisos, rangos de edad, regla de magnitud, moneda |
 | GET | `/catalogos/ubicaciones` | U F A | Departamentos y municipios registrados |
 | GET | `/geocodificacion` | F A · 30/min | `pais, departamento, municipio, barrio?, direccion` → coincidencias (502 si el proveedor falla) |
 | GET | `/geocodificacion/inversa` | F A · 30/min | `latitud, longitud` (uso interno del marcador) → dirección aproximada |

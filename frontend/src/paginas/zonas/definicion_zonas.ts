@@ -22,6 +22,7 @@ export const CAMPOS_POBLACION: DefinicionCampo[] = [
   CONTEO('personas_afectadas', 'Personas afectadas', true),
   CONTEO('familias_afectadas', 'Familias afectadas'),
   CONTEO('ninos', 'Niños y niñas (0–11)'),
+  CONTEO('adolescentes', 'Adolescentes (12–17)'),
   CONTEO('adultos', 'Adultos (18–59)'),
   CONTEO('adultos_mayores', 'Adultos mayores (60+)'),
   CONTEO('personas_discapacidad', 'Con discapacidad'),

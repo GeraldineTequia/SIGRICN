@@ -1,10 +1,13 @@
 import * as catalogo from '../reglas/catalogos';
+import { ICONOS_CATALOGO, TIPOS_CATALOGO, valores_de } from '../reglas/catalogos_dinamicos';
 import type { EsquemaValidacion } from './validador';
 
 /**
  * Esquemas de entrada por operación. Los nombres son los de la API (snake_case);
  * los mapeadores de infraestructura los traducen a los campos heredados de MongoDB.
  * Un campo ausente del esquema NO puede enviarse en esa operación.
+ * Los campos de catálogos administrables usan valores_de(...): se validan contra la colección
+ * "Catalogos" de MongoDB vigente en el momento de la solicitud.
  */
 
 const CAMPOS_DIRECCION: EsquemaValidacion = {
@@ -59,7 +62,7 @@ export const ESQUEMA_CAMBIO_ESTADO_CUENTA: EsquemaValidacion = {
 
 export const ESQUEMA_EMERGENCIA: EsquemaValidacion = {
   titulo: { tipo: 'texto', etiqueta: 'Título', requerido: true, min_longitud: 5, max_longitud: 140 },
-  tipo: { tipo: 'enumeracion', etiqueta: 'Tipo', requerido: true, valores: catalogo.TIPOS_EMERGENCIA },
+  tipo: { tipo: 'enumeracion', etiqueta: 'Tipo', requerido: true, valores: valores_de('tipos_emergencia') },
   descripcion: { tipo: 'texto', etiqueta: 'Descripción', requerido: true, min_longitud: 10, max_longitud: 2000 },
   fecha_inicio: { tipo: 'fecha', etiqueta: 'Fecha de inicio', requerido: true },
   nivel_emergencia: { tipo: 'enumeracion', etiqueta: 'Nivel de gravedad', requerido: true, valores: catalogo.NIVELES_EMERGENCIA },
@@ -107,6 +110,7 @@ export const ESQUEMA_POBLACION: EsquemaValidacion = {
   personas_afectadas: CONTEO('Personas afectadas', true),
   familias_afectadas: CONTEO('Familias afectadas'),
   ninos: CONTEO('Niños y niñas'),
+  adolescentes: CONTEO('Adolescentes'),
   adultos: CONTEO('Adultos'),
   adultos_mayores: CONTEO('Adultos mayores'),
   personas_discapacidad: CONTEO('Personas con discapacidad'),
@@ -140,7 +144,7 @@ export const ESQUEMA_PERSONA: EsquemaValidacion = {
   condiciones_vulnerabilidad: {
     tipo: 'lista_enumeracion',
     etiqueta: 'Condiciones de vulnerabilidad',
-    valores: catalogo.CONDICIONES_VULNERABILIDAD,
+    valores: valores_de('condiciones_vulnerabilidad'),
   },
   observaciones: { tipo: 'texto', etiqueta: 'Observaciones', max_longitud: 1000 },
 };
@@ -153,13 +157,14 @@ export const ESQUEMA_NECESIDAD: EsquemaValidacion = {
   zona_id: { tipo: 'identificador', etiqueta: 'Zona' },
   familia_id: { tipo: 'identificador', etiqueta: 'Familia' },
   persona_id: { tipo: 'identificador', etiqueta: 'Persona' },
-  tipo: { tipo: 'enumeracion', etiqueta: 'Tipo de necesidad', requerido: true, valores: catalogo.TIPOS_NECESIDAD },
+  tipo: { tipo: 'enumeracion', etiqueta: 'Tipo de necesidad', requerido: true, valores: valores_de('tipos_necesidad') },
   descripcion: { tipo: 'texto', etiqueta: 'Descripción', requerido: true, min_longitud: 5, max_longitud: 1000 },
   cantidad_requerida: { tipo: 'entero', etiqueta: 'Cantidad requerida', requerido: true, minimo: 1, maximo: 100_000_000 },
   cantidad_recibida: { tipo: 'entero', etiqueta: 'Cantidad recibida', minimo: 0, maximo: 100_000_000 },
   unidad: { tipo: 'texto', etiqueta: 'Unidad', max_longitud: 30 },
   prioridad: { tipo: 'enumeracion', etiqueta: 'Prioridad', requerido: true, valores: catalogo.PRIORIDADES },
-  estado: { tipo: 'enumeracion', etiqueta: 'Estado', requerido: true, valores: catalogo.ESTADOS_NECESIDAD },
+  // HU-029: el estado lo calcula el sistema a partir de lo recibido; si llega, se ignora.
+  estado: { tipo: 'enumeracion', etiqueta: 'Estado', valores: catalogo.ESTADOS_NECESIDAD },
   responsable: { tipo: 'texto', etiqueta: 'Responsable', max_longitud: 120 },
 };
 
@@ -172,7 +177,7 @@ export const ESQUEMA_CENTRO_DONACION: EsquemaValidacion = {
   telefono: { tipo: 'telefono', etiqueta: 'Teléfono' },
   correo: { tipo: 'correo', etiqueta: 'Correo', max_longitud: 120 },
   horario: { tipo: 'texto', etiqueta: 'Horario', max_longitud: 120 },
-  tipos_donacion: { tipo: 'lista_enumeracion', etiqueta: 'Tipos de donación', valores: catalogo.TIPOS_DONACION_CENTRO },
+  tipos_donacion: { tipo: 'lista_enumeracion', etiqueta: 'Tipos de donación', valores: valores_de('tipos_donacion_centro') },
   estado: { tipo: 'enumeracion', etiqueta: 'Estado', requerido: true, valores: catalogo.ESTADOS_CENTRO },
   ubicacion: { tipo: 'ubicacion', etiqueta: 'Ubicación' },
 };
@@ -182,8 +187,8 @@ export const ESQUEMA_DONACION: EsquemaValidacion = {
   centro_donacion_id: { tipo: 'identificador', etiqueta: 'Centro de donación' },
   usuario_id: { tipo: 'identificador', etiqueta: 'Cuenta del donante' },
   donante_nombre: { tipo: 'texto', etiqueta: 'Nombre del donante', max_longitud: 120 },
-  tipo: { tipo: 'enumeracion', etiqueta: 'Tipo', requerido: true, valores: catalogo.TIPOS_DONACION },
-  metodo_pago: { tipo: 'enumeracion', etiqueta: 'Método', requerido: true, valores: catalogo.METODOS_DONACION },
+  tipo: { tipo: 'enumeracion', etiqueta: 'Tipo', requerido: true, valores: valores_de('tipos_donacion') },
+  metodo_pago: { tipo: 'enumeracion', etiqueta: 'Método', requerido: true, valores: valores_de('metodos_donacion') },
   valor: { tipo: 'entero', etiqueta: 'Valor (COP)', requerido: true, minimo: 0, maximo: 1_000_000_000_000 },
   descripcion: { tipo: 'texto', etiqueta: 'Descripción', max_longitud: 500 },
   fecha: { tipo: 'fecha', etiqueta: 'Fecha', requerido: true },
@@ -197,13 +202,16 @@ export const ESQUEMA_ESTADO_DONACION: EsquemaValidacion = {
 /* ------------------------- Recursos materiales ------------------------ */
 
 const CAMPOS_RECURSO: EsquemaValidacion = {
-  tipo: { tipo: 'enumeracion', etiqueta: 'Tipo de recurso', requerido: true, valores: catalogo.TIPOS_RECURSO_MATERIAL },
+  tipo: { tipo: 'enumeracion', etiqueta: 'Tipo de recurso', requerido: true, valores: valores_de('tipos_recurso_material') },
   descripcion: { tipo: 'texto', etiqueta: 'Descripción', requerido: true, min_longitud: 3, max_longitud: 300 },
   unidad: { tipo: 'texto', etiqueta: 'Unidad', requerido: true, max_longitud: 30 },
   cantidad_minima: { tipo: 'entero', etiqueta: 'Mínimo operativo', minimo: 0, maximo: 100_000_000 },
-  ubicacion_almacen: { tipo: 'texto', etiqueta: 'Bodega o ubicación', requerido: true, max_longitud: 150 },
-  departamento: { tipo: 'texto', etiqueta: 'Departamento', requerido: true, max_longitud: 80 },
-  municipio: { tipo: 'texto', etiqueta: 'Municipio', requerido: true, max_longitud: 80 },
+  /** EP-09: centro de acopio activo donde está el recurso; si se elige, de él salen la ubicación, el departamento y el municipio. */
+  centro_acopio_id: { tipo: 'identificador', etiqueta: 'Centro de acopio' },
+  // Obligatorios cuando no se elige un centro de acopio (lo valida el servicio).
+  ubicacion_almacen: { tipo: 'texto', etiqueta: 'Bodega o ubicación', max_longitud: 150 },
+  departamento: { tipo: 'texto', etiqueta: 'Departamento', max_longitud: 80 },
+  municipio: { tipo: 'texto', etiqueta: 'Municipio', max_longitud: 80 },
   organizacion_responsable: { tipo: 'texto', etiqueta: 'Entidad responsable', requerido: true, max_longitud: 120 },
   estado: { tipo: 'enumeracion', etiqueta: 'Estado', requerido: true, valores: catalogo.ESTADOS_RECURSO },
   catastrofe_id: { tipo: 'identificador', etiqueta: 'Emergencia asociada' },
@@ -228,6 +236,8 @@ export const ESQUEMA_ASIGNACION: EsquemaValidacion = {
   cantidad: { tipo: 'entero', etiqueta: 'Cantidad', requerido: true, minimo: 1, maximo: 100_000_000 },
   catastrofe_id: { tipo: 'identificador', etiqueta: 'Emergencia', requerido: true },
   zona_id: { tipo: 'identificador', etiqueta: 'Zona de destino', requerido: true },
+  /** HU-036: la asignación puede responder a una necesidad concreta; sus entregas suman a lo recibido. */
+  necesidad_id: { tipo: 'identificador', etiqueta: 'Necesidad que atiende' },
   responsable: { tipo: 'texto', etiqueta: 'Responsable', requerido: true, min_longitud: 3, max_longitud: 120 },
   fecha: { tipo: 'fecha', etiqueta: 'Fecha', requerido: true },
   observaciones: { tipo: 'texto', etiqueta: 'Observaciones', max_longitud: 500 },
@@ -251,7 +261,7 @@ export const ESQUEMA_MOVIMIENTO_ASIGNACION: EsquemaValidacion = {
 
 export const ESQUEMA_RECURSO_HUMANO: EsquemaValidacion = {
   nombre: { tipo: 'texto', etiqueta: 'Nombre de la persona o equipo', requerido: true, min_longitud: 3, max_longitud: 120 },
-  funcion: { tipo: 'enumeracion', etiqueta: 'Función o especialidad', requerido: true, valores: catalogo.FUNCIONES_RECURSO_HUMANO },
+  funcion: { tipo: 'enumeracion', etiqueta: 'Función o especialidad', requerido: true, valores: valores_de('funciones_recurso_humano') },
   entidad: { tipo: 'texto', etiqueta: 'Entidad', requerido: true, max_longitud: 120 },
   integrantes: { tipo: 'entero', etiqueta: 'Integrantes', requerido: true, minimo: 1, maximo: 1000 },
   telefono_contacto: { tipo: 'telefono', etiqueta: 'Teléfono de contacto' },
@@ -268,7 +278,7 @@ export const ESQUEMA_ASIGNACION_RECURSO_HUMANO: EsquemaValidacion = {
 
 export const ESQUEMA_FONDO_CREACION: EsquemaValidacion = {
   catastrofe_id: { tipo: 'identificador', etiqueta: 'Emergencia', requerido: true },
-  origen: { tipo: 'enumeracion', etiqueta: 'Origen', requerido: true, valores: catalogo.ORIGENES_FONDO },
+  origen: { tipo: 'enumeracion', etiqueta: 'Origen', requerido: true, valores: valores_de('origenes_fondo') },
   entidad: { tipo: 'texto', etiqueta: 'Entidad', requerido: true, min_longitud: 2, max_longitud: 120 },
   concepto: { tipo: 'texto', etiqueta: 'Concepto', requerido: true, min_longitud: 3, max_longitud: 200 },
   monto_asignado: { tipo: 'entero', etiqueta: 'Monto asignado (COP)', requerido: true, minimo: 1, maximo: 1_000_000_000_000_000 },
@@ -295,7 +305,7 @@ export const ESQUEMA_MOVIMIENTO_FONDO: EsquemaValidacion = {
 
 export const ESQUEMA_REPORTE_CIUDADANO: EsquemaValidacion = {
   titulo: { tipo: 'texto', etiqueta: 'Título', requerido: true, min_longitud: 5, max_longitud: 140 },
-  tipo: { tipo: 'enumeracion', etiqueta: 'Tipo', requerido: true, valores: catalogo.TIPOS_EMERGENCIA },
+  tipo: { tipo: 'enumeracion', etiqueta: 'Tipo', requerido: true, valores: valores_de('tipos_emergencia') },
   descripcion: { tipo: 'texto', etiqueta: 'Descripción', requerido: true, min_longitud: 10, max_longitud: 2000 },
   ...CAMPOS_DIRECCION,
   direccion: { tipo: 'texto', etiqueta: 'Dirección o referencia', requerido: true, max_longitud: 200 },
@@ -308,6 +318,45 @@ export const ESQUEMA_ESTADO_REPORTE: EsquemaValidacion = {
   estado: { tipo: 'enumeracion', etiqueta: 'Estado', requerido: true, valores: catalogo.ESTADOS_REPORTE_CIUDADANO },
   catastrofe_id: { tipo: 'identificador', etiqueta: 'Emergencia asociada' },
   observacion: { tipo: 'texto', etiqueta: 'Observación', max_longitud: 500 },
+};
+
+/* ------------- Catálogos, configuración y ayuda (sólo administradores) ------------- */
+
+/** El valor es la clave que se guarda en los registros: se fija al crear y no se edita después. */
+export const ESQUEMA_ELEMENTO_CATALOGO_CREACION: EsquemaValidacion = {
+  tipo: { tipo: 'enumeracion', etiqueta: 'Catálogo', requerido: true, valores: TIPOS_CATALOGO },
+  valor: { tipo: 'texto', etiqueta: 'Valor', requerido: true, min_longitud: 2, max_longitud: 80 },
+  etiqueta: { tipo: 'texto', etiqueta: 'Etiqueta', requerido: true, min_longitud: 2, max_longitud: 120 },
+  orden: { tipo: 'entero', etiqueta: 'Orden', minimo: 0, maximo: 100_000 },
+  icono: { tipo: 'enumeracion', etiqueta: 'Icono', valores: ICONOS_CATALOGO },
+  activo: { tipo: 'booleano', etiqueta: 'Activo' },
+};
+
+export const ESQUEMA_ELEMENTO_CATALOGO_EDICION: EsquemaValidacion = {
+  etiqueta: ESQUEMA_ELEMENTO_CATALOGO_CREACION.etiqueta,
+  orden: ESQUEMA_ELEMENTO_CATALOGO_CREACION.orden,
+  icono: ESQUEMA_ELEMENTO_CATALOGO_CREACION.icono,
+  activo: ESQUEMA_ELEMENTO_CATALOGO_CREACION.activo,
+};
+
+export const ESQUEMA_CONFIGURACION_SISTEMA: EsquemaValidacion = {
+  institucion: { tipo: 'texto', etiqueta: 'Institución', requerido: true, min_longitud: 3, max_longitud: 150 },
+  descripcion_equipo: { tipo: 'texto', etiqueta: 'Descripción del proyecto', requerido: true, max_longitud: 150 },
+  integrantes_equipo: { tipo: 'lista_texto', etiqueta: 'Integrantes del equipo', requerido: true, max_elementos: 30, max_longitud: 100 },
+  tecnologias: { tipo: 'texto', etiqueta: 'Tecnologías', max_longitud: 500 },
+  arquitectura: { tipo: 'texto', etiqueta: 'Arquitectura', max_longitud: 500 },
+  idioma: { tipo: 'texto', etiqueta: 'Idioma (código regional)', requerido: true, min_longitud: 2, max_longitud: 20 },
+  zona_horaria: { tipo: 'texto', etiqueta: 'Zona horaria', requerido: true, min_longitud: 3, max_longitud: 60 },
+  porcentaje_afectacion_agravante: { tipo: 'entero', etiqueta: 'Porcentaje de afectación agravante', requerido: true, minimo: 1, maximo: 100 },
+  personas_afectadas_agravante: { tipo: 'entero', etiqueta: 'Personas afectadas agravante', requerido: true, minimo: 1, maximo: 10_000_000 },
+  horas_limite_sin_atencion: { tipo: 'entero', etiqueta: 'Horas límite sin atención', requerido: true, minimo: 1, maximo: 720 },
+};
+
+export const ESQUEMA_ARTICULO_AYUDA: EsquemaValidacion = {
+  titulo: { tipo: 'texto', etiqueta: 'Título', requerido: true, min_longitud: 3, max_longitud: 120 },
+  contenido: { tipo: 'texto', etiqueta: 'Contenido', requerido: true, min_longitud: 10, max_longitud: 4000 },
+  orden: { tipo: 'entero', etiqueta: 'Orden', minimo: 0, maximo: 100_000 },
+  activo: { tipo: 'booleano', etiqueta: 'Publicado' },
 };
 
 /* ------------------------------ Reportes PDF ----------------------------- */

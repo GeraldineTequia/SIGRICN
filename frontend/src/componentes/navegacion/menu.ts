@@ -2,6 +2,7 @@ import {
   AlertTriangle,
   Bell,
   BookOpen,
+  Boxes,
   ClipboardList,
   DollarSign,
   FileText,
@@ -9,6 +10,7 @@ import {
   Gauge,
   HandHeart,
   LayoutGrid,
+  ListChecks,
   Map,
   PieChart,
   Settings,
@@ -18,6 +20,7 @@ import {
   UserCog,
   Users,
   UsersRound,
+  Wallet,
   type LucideIcon,
 } from 'lucide-react';
 import type { Permiso } from '@dominio/reglas/permisos';
@@ -64,7 +67,9 @@ export const GRUPOS_MENU: GrupoMenu[] = [
     titulo: 'Recursos y logística',
     icono: DollarSign,
     elementos: [
-      { ruta: '/fondos', texto: 'Donaciones', icono: DollarSign },
+      { ruta: '/inventario', texto: 'Inventario y asignaciones', icono: Boxes, permiso: 'gestionar_recursos_y_fondos' },
+      { ruta: '/fondos', texto: 'Fondos', icono: Wallet, permiso: 'gestionar_recursos_y_fondos' },
+      { ruta: '/donaciones', texto: 'Donaciones', icono: DollarSign },
       { ruta: '/centros-donacion', texto: 'Centros de donación', icono: HandHeart },
     ],
   },
@@ -83,6 +88,7 @@ export const GRUPOS_MENU: GrupoMenu[] = [
     icono: Shield,
     elementos: [
       { ruta: '/usuarios', texto: 'Usuarios y Roles', icono: UserCog, permiso: 'administrar_cuentas' },
+      { ruta: '/administracion/catalogos', texto: 'Catálogos y contenido', icono: ListChecks, permiso: 'administrar_configuracion' },
       { ruta: '/perfil', texto: 'Mi perfil', icono: User },
     ],
   },

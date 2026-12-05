@@ -2,7 +2,7 @@ import type { CondicionCampo, IRepositorioEntidad, Registro } from '../../domini
 import type { IPublicadorEventos } from '../../dominio/contratos/servicios_externos';
 import { ErrorConflicto, ErrorNoEncontrado, ErrorValidacion } from '../../dominio/errores';
 import { obtener_etiqueta } from '../../dominio/reglas/catalogos';
-import { calcular_disponibilidad } from '../../dominio/reglas/recursos_y_fondos';
+import { calcular_disponibilidad, clave_recurso, estado_por_avance } from '../../dominio/reglas/recursos_y_fondos';
 import {
   ESQUEMA_ASIGNACION,
   ESQUEMA_EDICION_ASIGNACION,
@@ -17,7 +17,13 @@ import type { RepositoriosAplicacion } from '../dto/repositorios';
 import { ROLES_OPERATIVOS, type ServicioAlertas } from './ServicioAlertas';
 import type { ServicioAuditoria } from './ServicioAuditoria';
 import { ServicioEntidad } from './ServicioEntidad';
-import { exigir_misma_emergencia } from './reglas_relaciones';
+import { exigir_emergencia_abierta, exigir_misma_emergencia } from './reglas_relaciones';
+import type { IInicioAtencionEmergencia } from './ServicioEmergencias';
+
+/** Lo que las asignaciones necesitan de las zonas (EP-05): iniciar su atención con la primera ayuda. */
+export interface IInicioAtencionZona {
+  iniciar_atencion_por_asignacion(zona_id: string, contexto: ContextoSolicitud): Promise<void>;
+}
 
 export interface ResultadoMovimiento {
   movimiento: Registro;
@@ -52,8 +58,31 @@ async function alertar_si_insuficiente(alertas: ServicioAlertas, recurso: Regist
 }
 
 /** Recursos materiales (RF17, RF20, RF21). Las existencias sólo cambian mediante movimientos atómicos. */
+/**
+ * EP-09 / HU-034: el recurso se ubica en un centro de acopio ACTIVO (sus datos de ubicación salen del
+ * centro) o, si no hay centro, en una bodega escrita a mano con departamento y municipio.
+ */
+async function ubicar_en_centro(centros: IRepositorioEntidad, datos: Record<string, unknown>, existente: Registro | null): Promise<Record<string, unknown>> {
+  if (datos.centro_acopio_id) {
+    const centro = await centros.obtener(String(datos.centro_acopio_id));
+    if (!centro) throw new ErrorValidacion({ centro_acopio_id: 'El centro de acopio no existe.' });
+    const cambia = !existente || String(existente.centro_acopio_id ?? '') !== centro.id;
+    if (cambia && centro.estado !== 'activo') {
+      throw new ErrorValidacion({ centro_acopio_id: 'El centro de acopio está inactivo: elige un centro activo.' });
+    }
+    return { ...datos, centro_acopio_id: centro.id, ubicacion_almacen: centro.nombre, departamento: centro.departamento, municipio: centro.municipio };
+  }
+  const errores: Record<string, string> = {};
+  if (!String(datos.ubicacion_almacen ?? '').trim()) errores.ubicacion_almacen = 'Elige un centro de acopio o escribe la bodega.';
+  if (!String(datos.departamento ?? '').trim()) errores.departamento = 'Indica el departamento.';
+  if (!String(datos.municipio ?? '').trim()) errores.municipio = 'Indica el municipio.';
+  if (Object.keys(errores).length > 0) throw new ErrorValidacion(errores);
+  return { ...datos, centro_acopio_id: null };
+}
+
 export class ServicioRecursos extends ServicioEntidad {
   private readonly _movimientos: IRepositorioEntidad;
+  private readonly _centros: IRepositorioEntidad;
   private readonly _alertas: ServicioAlertas;
   private readonly _auditoria_recursos: ServicioAuditoria;
 
@@ -65,7 +94,8 @@ export class ServicioRecursos extends ServicioEntidad {
         repositorio: repositorios.recursos,
         esquema_creacion: ESQUEMA_RECURSO_CREACION,
         esquema_edicion: ESQUEMA_RECURSO_EDICION,
-        permiso_lectura: 'consultar_informacion_operativa',
+        // EP-09 / HU-033: el inventario lo consultan el funcionario y el administrador.
+        permiso_lectura: 'gestionar_recursos_y_fondos',
         permiso_escritura: 'gestionar_recursos_y_fondos',
         campos_busqueda: ['descripcion', 'tipo', 'organizacion_responsable', 'ubicacion_almacen', 'municipio'],
         filtros: {
@@ -79,13 +109,18 @@ export class ServicioRecursos extends ServicioEntidad {
         },
         ordenes: ['descripcion', 'cantidad_disponible', 'cantidad_asignada', 'tipo', 'creado_en'],
         orden_predeterminado: { campo: 'descripcion', direccion: 'asc' },
-        relaciones: [{ campo: 'catastrofe_id', repositorio: repositorios.emergencias, nombre: 'La emergencia' }],
+        relaciones: [
+          { campo: 'catastrofe_id', repositorio: repositorios.emergencias, nombre: 'La emergencia' },
+          { campo: 'centro_acopio_id', repositorio: repositorios.centros, nombre: 'El centro de acopio' },
+        ],
         dependencias_eliminacion: [
           { repositorio: repositorios.asignaciones, campo: 'recurso_id', descripcion: 'asignaciones' },
           { repositorio: repositorios.movimientos_recursos, campo: 'recurso_id', descripcion: 'movimientos registrados (se conservan por trazabilidad; puedes inactivarlo)' },
         ],
-        aplicar_reglas: async (datos, existente) =>
-          existente ? datos : { ...datos, cantidad_asignada: 0, cantidad_entregada: 0 },
+        aplicar_reglas: async (datos, existente) => {
+          const resultado = await ubicar_en_centro(repositorios.centros, datos, existente);
+          return existente ? resultado : { ...resultado, cantidad_asignada: 0, cantidad_entregada: 0 };
+        },
         enriquecer: (registro) => ({
           ...registro,
           disponibilidad: calcular_disponibilidad(Number(registro.cantidad_disponible ?? 0), registro.cantidad_minima as number | null),
@@ -96,10 +131,62 @@ export class ServicioRecursos extends ServicioEntidad {
       publicador,
     );
     this._movimientos = repositorios.movimientos_recursos;
+    this._centros = repositorios.centros;
     this._alertas = alertas;
     this._auditoria_recursos = auditoria;
     this.definicion.despues_de_guardar = async (registro, _accion, contexto) =>
       alertar_si_insuficiente(alertas, registro, `${contexto.usuario.nombre} ${contexto.usuario.apellido}`);
+  }
+
+  /**
+   * HU-032: si el recurso ya existe (mismo tipo, descripción, unidad y lugar), se suma la cantidad al
+   * existente en lugar de crear un duplicado. La cantidad inicial queda como primer movimiento de ingreso.
+   */
+  override async crear(entrada: unknown, contexto: ContextoSolicitud): Promise<Registro> {
+    this.exigir_permiso(contexto, 'crear_registros_operativos');
+    this.exigir_permiso(contexto, this.definicion.permiso_escritura);
+    const validacion = validar_datos(entrada, this.definicion.esquema_creacion);
+    if (!validacion.es_valido) throw new ErrorValidacion(validacion.errores);
+    const datos = await ubicar_en_centro(this._centros, { ...validacion.datos }, null);
+    const cantidad = Number(datos.cantidad_disponible ?? 0);
+    const clave = clave_recurso(datos);
+    const candidatos = await this.definicion.repositorio.listar_todos(
+      [
+        { campo: 'tipo', operador: 'igual', valor: datos.tipo },
+        { campo: 'estado', operador: 'igual', valor: 'activo' },
+      ],
+      5000,
+    );
+    const existente = candidatos.find((registro) => clave_recurso(registro) === clave);
+    if (existente) {
+      const sumado = cantidad > 0 ? await this._ingresar(existente, cantidad, 'Registro repetido: la cantidad se sumó al recurso existente.', contexto, true) : existente;
+      if (sumado !== existente) await alertar_si_insuficiente(this._alertas, sumado, `${contexto.usuario.nombre} ${contexto.usuario.apellido}`);
+      return {
+        ...this.presentar(sumado, contexto),
+        mensaje_resultado: `El recurso ya estaba registrado: se sumaron ${cantidad} ${String(existente.unidad)} al existente (ahora hay ${Number(sumado.cantidad_disponible ?? 0)} disponibles).`,
+      };
+    }
+    const creado = await super.crear(validacion.datos, contexto);
+    if (cantidad > 0) await this._ingresar(creado, cantidad, 'Existencias iniciales.', contexto, false);
+    return creado;
+  }
+
+  /** Suma existencias con su movimiento de ingreso (queda en el historial del recurso). */
+  private async _ingresar(recurso: Registro, cantidad: number, motivo: string, contexto: ContextoSolicitud, sumar: boolean): Promise<Registro> {
+    const actualizado = sumar ? await this.definicion.repositorio.actualizar_si(recurso.id, [], { incrementar: { cantidad_disponible: cantidad } }) : recurso;
+    if (!actualizado) throw new ErrorConflicto('No fue posible actualizar la cantidad del recurso.');
+    await this._movimientos.crear({
+      recurso_id: recurso.id,
+      tipo: 'ingreso',
+      cantidad,
+      motivo,
+      estado: 'confirmado',
+      responsable_id: contexto.usuario.id,
+      fecha: new Date().toISOString(),
+    });
+    await this._auditoria_recursos.registrar('movimiento_ingreso', 'recursos', recurso.id, contexto, { cantidad });
+    this.notificar_cambio_estado(recurso.id);
+    return actualizado;
   }
 
   /** La disponibilidad es un valor calculado: se filtra después de consultar (RF21). */
@@ -171,7 +258,7 @@ export class ServicioRecursos extends ServicioEntidad {
   }
 
   async listar_movimientos(id: string, contexto: ContextoSolicitud): Promise<Registro[]> {
-    this.exigir_permiso(contexto, 'consultar_informacion_operativa');
+    this.exigir_permiso(contexto, 'gestionar_recursos_y_fondos');
     const recurso = await this.obtener_registro(id);
     return this._movimientos.listar_todos(
       [
@@ -196,7 +283,17 @@ export class ServicioAsignaciones extends ServicioEntidad {
   private readonly _auditoria_asignaciones: ServicioAuditoria;
   private readonly _publicador_asignaciones: IPublicadorEventos;
 
-  constructor(repositorios: RepositoriosAplicacion, auditoria: ServicioAuditoria, publicador: IPublicadorEventos, alertas: ServicioAlertas) {
+  private readonly _inicio_atencion: IInicioAtencionEmergencia | null;
+  private readonly _atencion_zonas: IInicioAtencionZona | null;
+
+  constructor(
+    repositorios: RepositoriosAplicacion,
+    auditoria: ServicioAuditoria,
+    publicador: IPublicadorEventos,
+    alertas: ServicioAlertas,
+    inicio_atencion: IInicioAtencionEmergencia | null = null,
+    atencion_zonas: IInicioAtencionZona | null = null,
+  ) {
     super(
       {
         entidad: 'asignaciones',
@@ -204,10 +301,11 @@ export class ServicioAsignaciones extends ServicioEntidad {
         repositorio: repositorios.asignaciones,
         esquema_creacion: ESQUEMA_ASIGNACION,
         esquema_edicion: ESQUEMA_EDICION_ASIGNACION,
-        permiso_lectura: 'consultar_informacion_operativa',
+        // EP-09 / HU-033: el inventario lo consultan el funcionario y el administrador.
+        permiso_lectura: 'gestionar_recursos_y_fondos',
         permiso_escritura: 'gestionar_recursos_y_fondos',
         campos_busqueda: ['responsable', 'observaciones'],
-        filtros: { recurso_id: 'recurso_id', catastrofe_id: 'catastrofe_id', zona_id: 'zona_id', estado: 'estado' },
+        filtros: { recurso_id: 'recurso_id', catastrofe_id: 'catastrofe_id', zona_id: 'zona_id', necesidad_id: 'necesidad_id', estado: 'estado' },
         ordenes: ['fecha', 'cantidad', 'estado'],
         orden_predeterminado: { campo: 'fecha', direccion: 'desc' },
         campo_fecha: 'fecha',
@@ -224,10 +322,76 @@ export class ServicioAsignaciones extends ServicioEntidad {
     this._alertas = alertas;
     this._auditoria_asignaciones = auditoria;
     this._publicador_asignaciones = publicador;
+    this._inicio_atencion = inicio_atencion;
+    this._atencion_zonas = atencion_zonas;
+  }
+
+  private _notificar_entidad(entidad: string, identificador: string): void {
+    this._publicador_asignaciones.publicar({
+      tipo: 'datos_actualizados',
+      entidad,
+      accion: 'actualizado',
+      identificador,
+      roles: ['usuario', 'funcionario', 'administrador'],
+    });
+  }
+
+  /** HU-036: la necesidad debe ser de la misma emergencia y zona, y no estar cubierta. */
+  private async _validar_necesidad(necesidad_id: unknown, catastrofe_id: string, zona_id: string | null): Promise<Registro | null> {
+    if (!necesidad_id) return null;
+    const necesidad = await this._repositorios.necesidades.obtener(String(necesidad_id));
+    if (!necesidad || String(necesidad.catastrofe_id) !== catastrofe_id) {
+      throw new ErrorValidacion({ necesidad_id: 'La necesidad no pertenece a la emergencia seleccionada.' });
+    }
+    if (zona_id && necesidad.zona_id && String(necesidad.zona_id) !== zona_id) {
+      throw new ErrorValidacion({ necesidad_id: 'La necesidad es de otra zona: elige la zona de la necesidad.' });
+    }
+    if (necesidad.estado === 'atendida') throw new ErrorValidacion({ necesidad_id: 'Esa necesidad ya está cubierta.' });
+    return necesidad;
+  }
+
+  /** HU-029 / EP-08: lo entregado suma a lo recibido por la necesidad y su estado se recalcula. */
+  private async _sumar_a_necesidad(necesidad_id: unknown, cantidad: number): Promise<void> {
+    if (!necesidad_id) return;
+    const sumada = await this._repositorios.necesidades.actualizar_si(String(necesidad_id), [], { incrementar: { cantidad_recibida: cantidad } });
+    if (!sumada) return;
+    const estado = estado_por_avance(Number(sumada.cantidad_requerida ?? 0), Number(sumada.cantidad_recibida ?? 0));
+    if (estado !== sumada.estado) await this._repositorios.necesidades.actualizar(sumada.id, { estado });
+    this._notificar_entidad('necesidades', sumada.id);
   }
 
   override async listar(parametros: ParametrosConsulta, contexto: ContextoSolicitud): Promise<RespuestaListado> {
-    return super.listar(parametros, contexto, [{ campo: 'estado', operador: 'distinto', valor: 'procesando' }]);
+    const pagina = await super.listar(parametros, contexto, [{ campo: 'estado', operador: 'distinto', valor: 'procesando' }]);
+    return { ...pagina, elementos: await this._con_nombres(pagina.elementos) };
+  }
+
+  /** Agrega el nombre del recurso, la zona y la emergencia (una consulta por colección, no por fila). */
+  private async _con_nombres(asignaciones: Registro[]): Promise<Registro[]> {
+    if (asignaciones.length === 0) return asignaciones;
+    const ids = (campo: string) => [...new Set(asignaciones.map((registro) => String(registro[campo] ?? '')).filter(Boolean))];
+    const indice = async (repositorio: IRepositorioEntidad, campo: string) =>
+      new Map((await repositorio.listar_todos([{ campo: 'id', operador: 'en', valor: ids(campo) }], 500)).map((registro) => [registro.id, registro]));
+    const [recursos, zonas, emergencias, necesidades] = await Promise.all([
+      indice(this._repositorios.recursos, 'recurso_id'),
+      indice(this._repositorios.zonas, 'zona_id'),
+      indice(this._repositorios.emergencias, 'catastrofe_id'),
+      indice(this._repositorios.necesidades, 'necesidad_id'),
+    ]);
+    return asignaciones.map((registro) => {
+      const recurso = recursos.get(String(registro.recurso_id));
+      const zona = zonas.get(String(registro.zona_id));
+      return {
+        ...registro,
+        recurso_descripcion: recurso?.descripcion ?? null,
+        recurso_unidad: recurso?.unidad ?? null,
+        zona_nombre: zona ? `${String(zona.barrio || zona.direccion || '')} · ${String(zona.municipio ?? '')}` : null,
+        emergencia_titulo: emergencias.get(String(registro.catastrofe_id))?.titulo ?? null,
+        necesidad_descripcion: (() => {
+          const necesidad = necesidades.get(String(registro.necesidad_id));
+          return necesidad ? `${obtener_etiqueta(String(necesidad.tipo))} · ${String(necesidad.descripcion ?? '')}` : null;
+        })(),
+      };
+    });
   }
 
   private _responsable(contexto: ContextoSolicitud): string {
@@ -258,9 +422,10 @@ export class ServicioAsignaciones extends ServicioEntidad {
     }
     const recurso = await this._repositorios.recursos.obtener(String(datos.recurso_id));
     if (!recurso) throw new ErrorValidacion({ recurso_id: 'El recurso seleccionado no existe.' });
-    const emergencia = await this._repositorios.emergencias.obtener(String(datos.catastrofe_id));
-    if (!emergencia) throw new ErrorValidacion({ catastrofe_id: 'La emergencia seleccionada no existe.' });
+    // EP-03: una emergencia finalizada ya no recibe recursos.
+    const emergencia = await exigir_emergencia_abierta(this._repositorios.emergencias, datos.catastrofe_id);
     const zona = await exigir_misma_emergencia(this._repositorios.zonas, datos.zona_id, emergencia.id, 'zona_id', 'La zona');
+    const necesidad = await this._validar_necesidad(datos.necesidad_id, emergencia.id, zona?.id ?? null);
 
     let asignacion: Registro;
     try {
@@ -269,6 +434,7 @@ export class ServicioAsignaciones extends ServicioEntidad {
         recurso_id: recurso.id,
         catastrofe_id: emergencia.id,
         zona_id: zona?.id ?? null,
+        necesidad_id: necesidad?.id ?? null,
         cantidad_entregada: 0,
         cantidad_devuelta: 0,
         cantidad_pendiente: datos.cantidad,
@@ -294,7 +460,7 @@ export class ServicioAsignaciones extends ServicioEntidad {
       const actual = await this._repositorios.recursos.obtener(recurso.id);
       if (actual?.estado !== 'activo') throw new ErrorConflicto('El recurso está inactivo y no puede asignarse.');
       throw new ErrorConflicto(
-        `Existencias insuficientes: solicitado ${datos.cantidad}, disponible ${actual?.cantidad_disponible ?? 0} ${recurso.unidad}.`,
+        `La cantidad excede la disponibilidad: solicitado ${datos.cantidad}, disponible ${actual?.cantidad_disponible ?? 0} ${recurso.unidad}.`,
         { cantidad: `Máximo disponible: ${actual?.cantidad_disponible ?? 0}` },
       );
     }
@@ -325,6 +491,9 @@ export class ServicioAsignaciones extends ServicioEntidad {
       clave_deduplicacion: `asignacion:${confirmada.id}`,
     });
     await alertar_si_insuficiente(this._alertas, recurso_actualizado, this._responsable(contexto));
+    // HU-010: la primera asignación inicia la atención de la emergencia; EP-05: y la de la zona.
+    await this._inicio_atencion?.iniciar_atencion_por_asignacion(emergencia.id, contexto);
+    if (zona) await this._atencion_zonas?.iniciar_atencion_por_asignacion(zona.id, contexto);
     return this.presentar(confirmada, contexto);
   }
 
@@ -388,19 +557,22 @@ export class ServicioAsignaciones extends ServicioEntidad {
     await this._auditoria_asignaciones.registrar(`movimiento_${tipo}`, 'asignaciones', asignacion.id, contexto, { cantidad });
     this.notificar_cambio_estado(asignacion.id);
     this._notificar_recurso(recurso.id);
-    if (tipo === 'entrega') {
-      await this._alertas.generar({
-        tipo: 'entrega_recurso',
-        severidad: 'informativa',
-        titulo: `Entrega registrada: ${cantidad} ${recurso.unidad} de ${recurso.descripcion}`,
-        mensaje: `Avance de la asignación: ${entregada} de ${actualizada.cantidad} entregadas.`,
-        entidad: 'asignaciones',
-        entidad_id: asignacion.id,
-        roles_destinatarios: ROLES_OPERATIVOS,
-        responsable: this._responsable(contexto),
-        clave_deduplicacion: `entrega:${confirmado.id}`,
-      });
-    }
+    if (tipo === 'entrega') await this._sumar_a_necesidad(asignacion.necesidad_id, cantidad);
+    // HU-052: los involucrados se enteran de cada entrega y devolución.
+    await this._alertas.generar({
+      tipo: tipo === 'entrega' ? 'entrega_recurso' : 'devolucion_recurso',
+      severidad: 'informativa',
+      titulo:
+        tipo === 'entrega'
+          ? `Entrega registrada: ${cantidad} ${recurso.unidad} de ${recurso.descripcion}`
+          : `Devolución al inventario: ${cantidad} ${recurso.unidad} de ${recurso.descripcion}`,
+      mensaje: `Asignación ${obtener_etiqueta(estado).toLowerCase()}: ${entregada} de ${actualizada.cantidad} entregadas.`,
+      entidad: 'asignaciones',
+      entidad_id: asignacion.id,
+      roles_destinatarios: ROLES_OPERATIVOS,
+      responsable: this._responsable(contexto),
+      clave_deduplicacion: `${tipo}:${confirmado.id}`,
+    });
     return { movimiento: confirmado, recurso: recurso_actualizado, asignacion: this.presentar(final, contexto), es_repeticion: false };
   }
 
@@ -439,5 +611,17 @@ export class ServicioAsignaciones extends ServicioEntidad {
     await this._auditoria_asignaciones.registrar('anular', 'asignaciones', asignacion.id, contexto, { cantidad_devuelta: pendiente });
     this.notificar_cambio_estado(asignacion.id);
     this._notificar_recurso(String(asignacion.recurso_id));
+    // HU-052: cambio de estado de la asignación.
+    await this._alertas.generar({
+      tipo: 'asignacion_anulada',
+      severidad: 'informativa',
+      titulo: `Asignación anulada: ${pendiente} unidades vuelven al inventario`,
+      mensaje: `Responsable: ${String(asignacion.responsable ?? '')}.`,
+      entidad: 'asignaciones',
+      entidad_id: asignacion.id,
+      roles_destinatarios: ROLES_OPERATIVOS,
+      responsable: this._responsable(contexto),
+      clave_deduplicacion: `anulacion:${asignacion.id}`,
+    });
   }
 }

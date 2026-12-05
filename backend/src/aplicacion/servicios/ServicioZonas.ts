@@ -1,19 +1,22 @@
 import type { IPublicadorEventos } from '../../dominio/contratos/servicios_externos';
-import type { Registro } from '../../dominio/contratos/repositorio';
+import type { CondicionCampo, Registro } from '../../dominio/contratos/repositorio';
 import { ErrorConflicto, ErrorValidacion } from '../../dominio/errores';
 import { interpretar_estado_atencion, TRANSICIONES_ATENCION_ZONA, validar_transicion_atencion } from '../../dominio/estados/estados_atencion_zona';
 import { obtener_etiqueta, type EstadoAtencionZona } from '../../dominio/reglas/catalogos';
 import { sugerir_prioridad_zona, type SugerenciaPrioridad } from '../../dominio/reglas/prioridad_zona';
 import { ESQUEMA_ATENCION_ZONA, ESQUEMA_ZONA } from '../../dominio/validacion/esquemas';
 import { validar_datos } from '../../dominio/validacion/validador';
-import type { ContextoSolicitud } from '../dto/contexto';
+import type { ContextoSolicitud, ParametrosConsulta, RespuestaListado } from '../dto/contexto';
 import type { RepositoriosAplicacion } from '../dto/repositorios';
 import { ROLES_OPERATIVOS, type ServicioAlertas } from './ServicioAlertas';
 import type { ServicioAuditoria } from './ServicioAuditoria';
+import type { IParametrosOperativos } from './ServicioConfiguracionSistema';
 import { ServicioEntidad } from './ServicioEntidad';
 import type { ServicioHistorial } from './ServicioHistorial';
 
-const HORAS_LIMITE_SIN_ATENCION = 24;
+/** Rango de cada prioridad: el texto no se ordena bien alfabéticamente (EP-04, HU-016). */
+const RANGO_PRIORIDAD: Record<string, number> = { critica: 4, alta: 3, media: 2, baja: 1 };
+const rango_prioridad = (zona: Registro): number => RANGO_PRIORIDAD[String(zona.prioridad ?? '')] ?? 0;
 
 /** Zonas afectadas (RF10, RF12, RF13): ubicación por dirección, prioridad y estado de atención. */
 export class ServicioZonas extends ServicioEntidad {
@@ -21,6 +24,8 @@ export class ServicioZonas extends ServicioEntidad {
   private readonly _historial: ServicioHistorial;
   private readonly _alertas: ServicioAlertas;
   private readonly _auditoria_zonas: ServicioAuditoria;
+  /** Umbrales de prioridad y horas límite: los define el administrador en la configuración del sistema. */
+  private readonly _parametros: IParametrosOperativos;
 
   constructor(
     repositorios: RepositoriosAplicacion,
@@ -28,6 +33,7 @@ export class ServicioZonas extends ServicioEntidad {
     publicador: IPublicadorEventos,
     historial: ServicioHistorial,
     alertas: ServicioAlertas,
+    parametros: IParametrosOperativos,
   ) {
     super(
       {
@@ -49,6 +55,7 @@ export class ServicioZonas extends ServicioEntidad {
           estado_atencion: 'estado_atencion',
         },
         ordenes: ['porcentaje_afectacion', 'nivel_afectacion', 'prioridad', 'municipio', 'creado_en'],
+        // Por defecto las zonas se listan de mayor a menor prioridad (ver listar()).
         orden_predeterminado: { campo: 'porcentaje_afectacion', direccion: 'desc' },
         campos_direccion: { direccion: 'direccion' },
         campos_restringidos: ['registrado_por'],
@@ -68,6 +75,7 @@ export class ServicioZonas extends ServicioEntidad {
     this._repositorios = repositorios;
     this._historial = historial;
     this._alertas = alertas;
+    this._parametros = parametros;
     this._auditoria_zonas = auditoria;
     this.definicion.aplicar_reglas = async (datos, existente, contexto) => {
       if (!existente) return { ...datos, estado_atencion: 'sin_atender', registrado_por: contexto.usuario.id };
@@ -123,9 +131,50 @@ export class ServicioZonas extends ServicioEntidad {
     return this.presentar(actualizado, contexto);
   }
 
+  /**
+   * EP-05 / HU-050: cuando una zona "sin atender" recibe su primera asignación de recursos, pasa a
+   * "en atención" (queda en el historial) y deja de generar alertas de zona olvidada.
+   */
+  async iniciar_atencion_por_asignacion(id: string, contexto: ContextoSolicitud): Promise<void> {
+    const zona = await this.definicion.repositorio.obtener(id);
+    if (!zona || interpretar_estado_atencion(zona.estado_atencion) !== 'sin_atender') return;
+    const actualizado = await this.definicion.repositorio.actualizar_si(zona.id, [{ campo: 'estado_atencion', operador: 'igual', valor: zona.estado_atencion ?? null }], {
+      establecer: { estado_atencion: 'en_atencion' },
+    });
+    if (!actualizado) return; // otra solicitud ya cambió el estado
+    await this._historial.registrar('zonas', zona.id, 'sin_atender', 'en_atencion', contexto, 'Cambio automático: primera asignación de recursos.');
+    await this._auditoria_zonas.registrar('cambiar_estado_atencion', 'zonas', zona.id, contexto, { origen: 'sin_atender', destino: 'en_atencion', automatico: true });
+    this.notificar_cambio_estado(zona.id);
+  }
+
   async historial(id: string, contexto: ContextoSolicitud): Promise<Registro[]> {
     this.exigir_permiso(contexto, 'consultar_informacion_operativa');
     return this._historial.listar('zonas', (await this.obtener_registro(id)).id);
+  }
+
+  /**
+   * EP-04 / HU-016: sin otro orden solicitado, las zonas aparecen de mayor a menor prioridad
+   * (crítica → alta → media → baja → sin clasificar) y, a igual prioridad, por mayor afectación.
+   */
+  override async listar(parametros: ParametrosConsulta, contexto: ContextoSolicitud, condiciones_extra: CondicionCampo[] = []): Promise<RespuestaListado> {
+    const orden = typeof parametros.orden === 'string' ? parametros.orden.trim() : '';
+    if (orden !== '' && orden !== 'prioridad' && orden !== '-prioridad') return super.listar(parametros, contexto, condiciones_extra);
+    this.exigir_permiso(contexto, this.definicion.permiso_lectura);
+    const consulta = this.construir_consulta({ ...parametros, orden: undefined });
+    consulta.condiciones.push(...condiciones_extra);
+    const todas = (await this.definicion.repositorio.listar({ ...consulta, pagina: 1, limite: 5000 })).elementos;
+    const sentido = orden === 'prioridad' ? 1 : -1;
+    todas.sort(
+      (a, b) => sentido * (rango_prioridad(a) - rango_prioridad(b)) || Number(b.porcentaje_afectacion ?? 0) - Number(a.porcentaje_afectacion ?? 0),
+    );
+    const inicio = (consulta.pagina - 1) * consulta.limite;
+    return {
+      elementos: todas.slice(inicio, inicio + consulta.limite).map((registro) => this.presentar(registro, contexto)),
+      total: todas.length,
+      pagina: consulta.pagina,
+      limite: consulta.limite,
+      total_paginas: Math.max(1, Math.ceil(todas.length / consulta.limite)),
+    };
   }
 
   /** Sugerencia documentada de prioridad (RF12). El funcionario decide la prioridad definitiva. */
@@ -147,12 +196,13 @@ export class ServicioZonas extends ServicioEntidad {
       personas_afectadas: Number(mas_reciente?.personas_afectadas ?? 0),
       necesidades_criticas_pendientes: necesidades_criticas,
       estado_atencion: interpretar_estado_atencion(zona.estado_atencion),
-    });
+    }, await this._parametros.criterios_prioridad());
   }
 
-  /** Tarea periódica: alerta zonas de prioridad alta o crítica que siguen sin atención después de 24 horas. */
+  /** Tarea periódica: alerta zonas de prioridad alta o crítica que siguen sin atención tras las horas límite configuradas. */
   async verificar_zonas_desatendidas(): Promise<number> {
-    const limite = new Date(Date.now() - HORAS_LIMITE_SIN_ATENCION * 3_600_000).toISOString();
+    const horas_limite = await this._parametros.horas_limite_sin_atencion();
+    const limite = new Date(Date.now() - horas_limite * 3_600_000).toISOString();
     const zonas = await this.definicion.repositorio.listar_todos(
       [
         { campo: 'prioridad', operador: 'en', valor: ['alta', 'critica'] },

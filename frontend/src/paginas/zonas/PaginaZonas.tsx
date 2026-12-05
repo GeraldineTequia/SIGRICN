@@ -98,7 +98,7 @@ function ListadoPoblacion() {
             titulo: 'Grupos de edad',
             render: (fila) => {
               const total = Number(fila.personas_afectadas ?? 0);
-              const clasificadas = ['ninos', 'adultos', 'adultos_mayores'].reduce((suma, campo) => suma + Number(fila[campo] ?? 0), 0);
+              const clasificadas = ['ninos', 'adolescentes', 'adultos', 'adultos_mayores'].reduce((suma, campo) => suma + Number(fila[campo] ?? 0), 0);
               return <BarraProgreso etiqueta="Clasificadas" valor={clasificadas} maximo={total || 1} tono={clasificadas < total ? 'advertencia' : undefined} texto_valor={`${formatear_numero(clasificadas)} de ${formatear_numero(total)}`} />;
             },
           },

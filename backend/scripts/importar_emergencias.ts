@@ -7,7 +7,7 @@
  */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { crear_contenedor } from '../src/composicion/contenedor';
+import { crear_contenedor, preparar_datos_administrables } from '../src/composicion/contenedor';
 import { cargar_configuracion } from '../src/configuracion/entorno';
 import { conectar_para_script, ejecutar_script, leer_argumentos } from './utilidades_script';
 
@@ -18,6 +18,8 @@ ejecutar_script(async () => {
   if (!Array.isArray(elementos)) throw new Error('El archivo debe contener una lista JSON.');
   const configuracion = await conectar_para_script(typeof argumentos.base === 'string' ? argumentos.base : undefined);
   const contenedor = crear_contenedor({ ...cargar_configuracion(), ...configuracion });
+  // Los tipos de emergencia válidos se leen de la colección Catalogos (igual que en el servidor).
+  await preparar_datos_administrables(contenedor);
   const resultados = contenedor.emergencias.validar_importacion(elementos);
   const validos = resultados.filter((resultado) => !resultado.errores);
   for (const resultado of resultados.filter((item) => item.errores)) {

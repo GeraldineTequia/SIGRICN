@@ -1,8 +1,10 @@
 import type { IPublicadorEventos } from '../../dominio/contratos/servicios_externos';
 import { ErrorConflicto, ErrorSinPermiso, ErrorValidacion } from '../../dominio/errores';
-import { CONDICIONES_VULNERABILIDAD, GRUPOS_EDAD } from '../../dominio/reglas/catalogos';
+import { GRUPOS_EDAD } from '../../dominio/reglas/catalogos';
+import { catalogos_vigentes } from '../../dominio/reglas/catalogos_dinamicos';
 import { tiene_permiso } from '../../dominio/reglas/permisos';
 import { calcular_edad, clasificar_grupo_edad, validar_estadistica_poblacion, type EstadisticaPoblacion } from '../../dominio/reglas/poblacion';
+import { estado_por_avance } from '../../dominio/reglas/recursos_y_fondos';
 import { ESQUEMA_FAMILIA, ESQUEMA_NECESIDAD, ESQUEMA_PERSONA, ESQUEMA_POBLACION } from '../../dominio/validacion/esquemas';
 import type { IRepositorioEntidad } from '../../dominio/contratos/repositorio';
 import type { ContextoSolicitud } from '../dto/contexto';
@@ -149,7 +151,7 @@ export class ServicioPersonas extends ServicioEntidad {
     const condiciones = catastrofe_id ? [{ campo: 'catastrofe_id', operador: 'igual' as const, valor: catastrofe_id }] : [];
     const personas = await this._repositorio_personas.listar_todos(condiciones, 20000);
     const por_grupo = Object.fromEntries(GRUPOS_EDAD.map((grupo) => [grupo, 0]));
-    const por_condicion = Object.fromEntries(CONDICIONES_VULNERABILIDAD.map((condicion) => [condicion, 0]));
+    const por_condicion = Object.fromEntries(catalogos_vigentes.valores('condiciones_vulnerabilidad').map((condicion) => [condicion, 0]));
     for (const persona of personas) {
       const grupo = String(persona.grupo_edad ?? 'pendiente');
       por_grupo[grupo] = (por_grupo[grupo] ?? 0) + 1;
@@ -208,6 +210,8 @@ export function crear_servicio_necesidades(
         const zona = await exigir_misma_emergencia(repositorios.zonas, datos.zona_id, datos.catastrofe_id, 'zona_id', 'La zona');
         if (zona) datos.zona_id = zona.id;
         if (datos.cantidad_recibida === undefined || datos.cantidad_recibida === null) datos.cantidad_recibida = 0;
+        // HU-029: el estado lo decide el avance (pendiente → en proceso → cubierta), no el formulario.
+        datos.estado = estado_por_avance(Number(datos.cantidad_requerida), Number(datos.cantidad_recibida));
         // Evita duplicados: misma emergencia, mismo destinatario y mismo tipo mientras no esté atendida.
         if (datos.estado !== 'atendida') {
           const condiciones = [

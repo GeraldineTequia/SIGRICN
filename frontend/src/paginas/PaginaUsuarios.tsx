@@ -1,7 +1,7 @@
 import { Check, Info, Search, Settings, ShieldCheck, Users, X } from 'lucide-react';
 import { useState } from 'react';
 import { PERMISOS, puede_gestionar_cuenta, type Permiso } from '@dominio/reglas/permisos';
-import { ROLES, type Rol } from '@dominio/reglas/catalogos';
+import { ESTADOS_CUENTA, ROLES, type Rol } from '@dominio/reglas/catalogos';
 import { useConfirmacion } from '../componentes/formularios/DialogoConfirmacion';
 import { EncabezadoPagina, RequierePermiso, useTituloPagina } from '../componentes/navegacion/DisenoPrincipal';
 import { Paginacion, TablaDatos } from '../componentes/tablas/TablaDatos';
@@ -28,6 +28,7 @@ const NOMBRES_PERMISO: Record<Permiso, string> = {
   gestionar_reportes_ciudadanos: 'Gestionar reportes ciudadanos',
   administrar_cuentas: 'Administrar cuentas, roles y estados',
   consultar_datos_restringidos: 'Datos personales restringidos',
+  administrar_configuracion: 'Administrar catálogos, configuración y ayuda',
 };
 
 /** Usuarios, roles y permisos (RF4): endpoints específicos, confirmación y auditoría. */
@@ -107,7 +108,7 @@ export function PaginaUsuarios() {
                 {obtener_etiqueta(rol)}
               </button>
             ))}
-            {['activo', 'inactivo'].map((estado) => (
+            {ESTADOS_CUENTA.map((estado) => (
               <button key={estado} type="button" className="chip" aria-pressed={valores.estado === estado} onClick={() => establecer({ ...valores, estado: valores.estado === estado ? '' : estado })}>
                 {obtener_etiqueta(estado)}
               </button>

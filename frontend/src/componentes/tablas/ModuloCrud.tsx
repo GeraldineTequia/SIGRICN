@@ -59,6 +59,8 @@ interface PropiedadesModulo<T extends RegistroBase> {
   orden_inicial?: string;
   parametros_fijos?: Record<string, string>;
   ocultar_encabezado?: boolean;
+  /** Mensaje cuando no hay registros (los textos de las historias de usuario). */
+  texto_vacio?: string;
 }
 
 /**
@@ -169,6 +171,7 @@ export function ModuloCrud<T extends RegistroBase>(propiedades: PropiedadesModul
             orden={orden}
             al_ordenar={(nuevo) => establecer_valores({ ...valores, orden: nuevo }, false)}
             descripcion={propiedades.titulo}
+            texto_vacio={propiedades.texto_vacio}
           />
           <Paginacion paginacion={consulta.datos?.paginacion ?? null} al_cambiar={(pagina) => establecer_valores({ ...valores, pagina: String(pagina) }, false)} />
         </>
