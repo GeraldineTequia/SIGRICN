@@ -7,19 +7,28 @@ Aplicación web que centraliza la información de emergencias y desastres  natur
 
 ## Tabla de contenidos
 
-1. [Descripción](#descripción)
-2. [Mockups](#mockups)
-3. [Características principales](#características-principales)
-4. [Módulos](#módulos)
-5. [Tecnologías y versiones](#tecnologías-y-versiones)
-6. [Arquitectura](#arquitectura)
-7. [Patrones de diseño](#patrones-de-diseño)
-8. [Diagrama de secuencia](#diagrama-de-secuencia)
-9. [Estructura de carpetas](#estructura-de-carpetas)
-10. [Requisitos previos](#requisitos-previos)
-11. [Instalación y ejecución](#instalación-y-ejecución)
-12. [Recursos útiles](#recursos-útiles)
-13. [Autores](#autores)
+- [Descripción](#descripción)
+- [Tabla de contenidos](#tabla-de-contenidos)
+- [Mockups](#mockups)
+- [Características principales](#características-principales)
+- [Módulos](#módulos)
+- [Tecnologías y versiones](#tecnologías-y-versiones)
+  - [Frontend](#frontend)
+  - [Mapa](#mapa)
+  - [Backend](#backend)
+  - [Base de datos](#base-de-datos)
+- [Arquitectura](#arquitectura)
+- [Diagrama de Arquitectura](#diagrama-de-arquitectura)
+- [Diagrama de Secuencias](#diagrama-de-secuencias)
+- [Patrones de diseño](#patrones-de-diseño)
+  - [Service Layer](#service-layer)
+  - [Strategy](#strategy)
+  - [State](#state)
+- [Estructura de carpetas](#estructura-de-carpetas)
+- [Requisitos previos](#requisitos-previos)
+- [Instalación y ejecución](#instalación-y-ejecución)
+- [Recursos útiles](#recursos-útiles)
+- [Autores](#autores)
 
 ## Mockups
 
@@ -276,6 +285,10 @@ http://localhost:5173
 ```
 
 Vite redirige las peticiones a `/api` hacia el backend, que se ejecuta en el puerto `5000`.
+
+Al iniciar, el backend siembra en MongoDB los catálogos, la configuración del sistema y los artículos de ayuda **sólo si
+están vacíos**, y los carga desde la base. Después se administran desde *Administración › Catálogos y contenido* (rol
+administrador). Para preparar una base nueva sin arrancar la API: `cd backend && npm run sembrar-datos`.
 
 ## Recursos útiles
 
