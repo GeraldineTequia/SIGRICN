@@ -105,8 +105,10 @@ describe('Patrón State', () => {
 
 describe('Población, prioridad, recursos y fondos', () => {
   it('clasifica grupos de edad sin solapamientos y deja pendiente si falta la edad', () => {
-    expect(clasificar_grupo_edad(11)).toBe('nino');
-    expect(clasificar_grupo_edad(12)).toBe('adolescente');
+    expect(clasificar_grupo_edad(12)).toBe('nino');
+    expect(clasificar_grupo_edad(13)).toBe('adolescente');
+    expect(clasificar_grupo_edad(65)).toBe('adulto_mayor');
+    expect(clasificar_grupo_edad(null)).toBe('pendiente');
     expect(clasificar_grupo_edad(17)).toBe('adolescente');
     expect(clasificar_grupo_edad(18)).toBe('adulto');
     expect(clasificar_grupo_edad(60)).toBe('adulto_mayor');

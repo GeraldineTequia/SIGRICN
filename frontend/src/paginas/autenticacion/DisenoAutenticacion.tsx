@@ -79,7 +79,7 @@ export function DisenoAutenticacion({ titulo, descripcion, children }: { titulo:
             </div>
             <div className={esRecuperacion ? 'autenticacion_neu_switch_texto' : 'autenticacion_neu_switch_texto autenticacion_neu_switch_texto--oculto'}>
               <h2>Recupera tu acceso</h2>
-              <p>Solicita un enlace para restablecer tu contraseña de forma segura.</p>
+              <p>Solicita un código de verificación para restablecer tu contraseña de forma segura.</p>
               <Link to="/iniciar-sesion" className="autenticacion_neu_boton">Volver a iniciar sesión</Link>
             </div>
           </div>

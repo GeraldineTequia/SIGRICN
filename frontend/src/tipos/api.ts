@@ -1,5 +1,5 @@
 import type { Rol } from '@dominio/reglas/catalogos';
-import type { CatalogosVigentes, TipoCatalogo } from '@dominio/reglas/catalogos_dinamicos';
+import type { CatalogosVigentes } from '@dominio/reglas/catalogos_dinamicos';
 import type { UbicacionEntrada } from '@dominio/validacion/validador';
 
 /** Formato común de las respuestas de la API. */
@@ -169,23 +169,11 @@ export interface HistorialEstado extends RegistroBase {
   fecha: string;
 }
 
-/** Respuesta de /catalogos/valores: catálogos administrables (MongoDB) y valores fijos del dominio. */
+/** Respuesta de /catalogos/valores: catálogos de MongoDB y valores fijos del dominio. */
 export interface ValoresCatalogos {
   catalogos: CatalogosVigentes;
-  nombres_catalogos: Record<TipoCatalogo, string>;
   roles: Rol[];
   moneda: string;
-}
-
-/** Elemento de la colección Catalogos tal como lo devuelve la API de administración. */
-export interface ElementoCatalogoApi extends RegistroBase {
-  tipo: TipoCatalogo;
-  valor: string;
-  etiqueta: string;
-  activo: boolean;
-  orden: number;
-  icono: string | null;
-  protegido: boolean;
 }
 
 /** Documento único de la colección Configuracion_sistema. */

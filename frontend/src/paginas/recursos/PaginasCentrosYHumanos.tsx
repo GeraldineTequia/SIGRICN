@@ -29,6 +29,7 @@ export function PaginaCentros() {
       seccion="Recursos y logística"
       servicio={servicio_centros}
       entidades={['centros']}
+      permiso_escritura="gestionar_centros_acopio"
       texto_busqueda="Buscar por nombre, dirección o municipio…"
       orden_inicial="nombre"
       formulario={{

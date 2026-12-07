@@ -60,17 +60,23 @@ export function PaginaDetalleEmergencia() {
       titulo_error: 'Advertencia · Transición no permitida',
     });
     if (resultado) {
+      const se_cerro = transicion === 'finalizada';
       establecer_transicion(null);
       establecer_observacion('');
+      // HU-056: al cerrar la emergencia se genera también su informe completo.
+      if (se_cerro) await exportar();
     }
   };
 
+  /** HU-056: el administrador descarga el informe completo; el funcionario, el reporte filtrado por la emergencia. */
   const exportar = async () => {
     establecer_exportando(true);
     try {
-      const archivo = await servicio_reportes_pdf.generar({ categorias: 'emergencias,zonas,poblacion,necesidades,donaciones', catastrofe_id: datos.id });
+      const archivo = puede('gestionar_emergencias')
+        ? await servicio_reportes_pdf.informe_emergencia(datos.id)
+        : await servicio_reportes_pdf.generar({ categorias: 'emergencias,zonas,poblacion,necesidades,donaciones', catastrofe_id: datos.id });
       descargar_archivo(archivo.contenido, `${codigo}_${archivo.nombre}`);
-      mostrar_aviso({ tipo: 'exito', titulo: 'Reporte PDF generado', mensaje: `${archivo.filas ?? 0} registros incluidos.` });
+      mostrar_aviso({ tipo: 'exito', titulo: 'Informe PDF generado', mensaje: `${archivo.filas ?? 0} registros incluidos.` });
     } catch (causa) {
       mostrar_aviso({ tipo: 'error', titulo: 'No se pudo generar el PDF', mensaje: causa instanceof Error ? causa.message : undefined });
     } finally {
@@ -173,7 +179,7 @@ export function PaginaDetalleEmergencia() {
               <Link to={`/necesidades?catastrofe_id=${datos.id}`}>Necesidades</Link> ·{' '}
               <Link to={`/zonas?catastrofe_id=${datos.id}`}>Zonas</Link>
             </p>
-            {puede('cambiar_estados') && (
+            {puede('gestionar_emergencias') && (
               <div className="pila" style={{ gap: 8 }}>
                 <span className="etiqueta_campo">Cambiar estado (ciclo de atención)</span>
                 {datos.transiciones_permitidas.length === 0 ? (
@@ -191,15 +197,17 @@ export function PaginaDetalleEmergencia() {
                 )}
               </div>
             )}
-            {puede('editar_registros_operativos') && datos.es_editable !== false && (
+            {puede('gestionar_emergencias') && datos.es_editable !== false && (
               <Link to={`/emergencias/${datos.id}/editar`} className="boton boton_primario boton_grande">
                 <Pencil size={20} aria-hidden="true" /> Editar emergencia
               </Link>
             )}
             <div className="grupo_botones" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr' }}>
-              <BotonEnProceso type="button" en_proceso={exportando} className="boton" onClick={exportar}>
-                {!exportando && <Download size={18} aria-hidden="true" />} Exportar PDF
-              </BotonEnProceso>
+              {puede('exportar_informacion') && (
+                <BotonEnProceso type="button" en_proceso={exportando} className="boton" onClick={() => void exportar()}>
+                  {!exportando && <Download size={18} aria-hidden="true" />} {puede('gestionar_emergencias') ? 'Generar informe' : 'Exportar PDF'}
+                </BotonEnProceso>
+              )}
               <button type="button" className="boton" onClick={compartir}>
                 <Share2 size={18} aria-hidden="true" /> Compartir
               </button>

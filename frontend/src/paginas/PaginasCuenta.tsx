@@ -9,11 +9,9 @@ import { Insignia } from '../componentes/tarjetas/Insignia';
 import { useAvisos } from '../contextos/ContextoAvisos';
 import { useDatosSistema } from '../contextos/ContextoDatosSistema';
 import { useSesion, useUsuarioActual } from '../contextos/ContextoSesion';
-import { useTema } from '../contextos/ContextoTema';
 import { useTiempoReal } from '../contextos/ContextoTiempoReal';
 import { useConsulta } from '../hooks/useConsulta';
 import { servicio_articulos_ayuda, servicio_autenticacion } from '../servicios/servicios';
-import { guardar_preferencia, leer_preferencia } from '../utilidades/almacenamiento_local';
 import { nombre_idioma } from '../utilidades/configuracion_regional';
 import { formatear_fecha, iniciales, obtener_etiqueta } from '../utilidades/formato';
 
@@ -24,7 +22,6 @@ const MODULOS_POR_PERMISO: Partial<Record<Permiso, string>> = {
   gestionar_recursos_y_fondos: 'Recursos, asignaciones y fondos',
   administrar_cuentas: 'Usuarios y roles',
   consultar_datos_restringidos: 'Datos personales restringidos',
-  administrar_configuracion: 'Catálogos, configuración y ayuda',
 };
 
 /**
@@ -35,6 +32,8 @@ export function PaginaPerfil() {
   useTituloPagina('Mi cuenta', 'Perfil');
   const usuario = useUsuarioActual();
   const { inactividad_minutos } = useSesion();
+  const { estado_conexion, ultima_sincronizacion } = useTiempoReal();
+  const { configuracion } = useDatosSistema();
   const { mostrar_aviso } = useAvisos();
   const [enviando, establecer_enviando] = useState(false);
   const permisos = (Object.keys(PERMISOS) as Permiso[]).filter((permiso) => (PERMISOS[permiso] as readonly string[]).includes(usuario.rol) && MODULOS_POR_PERMISO[permiso]);
@@ -111,91 +110,31 @@ export function PaginaPerfil() {
         <aside className="panel_control">
           <div className="tarjeta pila">
             <h2 className="fila">
-              <Shield size={20} aria-hidden="true" /> Panel de control
+              <Shield size={20} aria-hidden="true" /> Seguridad y sincronización
             </h2>
             <ul className="lista_resumen">
               <li>
                 Rol vigente <strong>{obtener_etiqueta(usuario.rol)}</strong>
               </li>
               <li>
+                Sesión <strong>Activa en este navegador</strong>
+              </li>
+              <li>
                 Cierre por inactividad <strong>{inactividad_minutos} minutos</strong>
               </li>
               <li>
-                Sesión <strong>Activa en este navegador</strong>
+                Tiempo real (SSE) <strong>{estado_conexion === 'conectado' ? 'Conectado' : 'Reconectando'}</strong>
+              </li>
+              <li>
+                Último cambio recibido <strong>{ultima_sincronizacion ? formatear_fecha(ultima_sincronizacion, true) : 'Sin cambios desde que abriste la sesión'}</strong>
+              </li>
+              <li>
+                Idioma · zona horaria · moneda{' '}
+                <strong>
+                  {nombre_idioma(configuracion.idioma)} · {configuracion.zona_horaria} · {configuracion.moneda}
+                </strong>
               </li>
             </ul>
-            <Link to="/configuracion" className="boton">
-              Preferencias de la interfaz
-            </Link>
-            <UltimaActualizacion fecha={new Date()} />
-          </div>
-        </aside>
-      </div>
-    </>
-  );
-}
-
-function Interruptor({ etiqueta, activo, al_cambiar, descripcion }: { etiqueta: string; activo: boolean; al_cambiar: (valor: boolean) => void; descripcion?: string }) {
-  return (
-    <div className="tarjeta_lista">
-      <div className="cuerpo">
-        <strong id={`interruptor-${etiqueta}`}>{etiqueta}</strong>
-        {descripcion && <small>{descripcion}</small>}
-      </div>
-      <button type="button" role="switch" className="interruptor" aria-checked={activo} aria-labelledby={`interruptor-${etiqueta}`} onClick={() => al_cambiar(!activo)} />
-    </div>
-  );
-}
-
-/** Configuración de la interfaz (RNF13): preferencias guardadas en este navegador. */
-export function PaginaConfiguracion() {
-  useTituloPagina('Configuración', 'Sistema y soporte');
-  const { tema, establecer_tema } = useTema();
-  const { estado_conexion, ultima_sincronizacion } = useTiempoReal();
-  const { inactividad_minutos } = useSesion();
-  const { mostrar_aviso } = useAvisos();
-  const { configuracion } = useDatosSistema();
-  const [lateral, establecer_lateral] = useState<boolean>(() => leer_preferencia('lateral_colapsada', false));
-  return (
-    <>
-      <EncabezadoPagina titulo="Configuración" descripcion="Preferencias y continuidad del sistema." migas={[{ texto: 'E · Cuenta, sistema y soporte' }, { texto: 'Configuración' }]} />
-      <div className="dos_columnas">
-        <section className="tarjeta pila" aria-label="Preferencias">
-          <h2>Modo claro / oscuro y accesibilidad</h2>
-          <Interruptor etiqueta="Modo oscuro" activo={tema === 'oscuro'} al_cambiar={(activo) => establecer_tema(activo ? 'oscuro' : 'claro')} descripcion="Conserva la identidad y el contraste en ambos modos." />
-          <Interruptor etiqueta="Barra lateral compacta" activo={lateral} al_cambiar={establecer_lateral} descripcion="Muestra sólo los iconos del menú (se aplica al recargar)." />
-          <h2>Seguridad y sincronización</h2>
-          <ul className="lista_resumen">
-            <li>
-              Cierre por inactividad <strong>{inactividad_minutos} minutos</strong>
-            </li>
-            <li>
-              Tiempo real (SSE) <strong>{estado_conexion === 'conectado' ? 'Conectado' : 'Reconectando'}</strong>
-            </li>
-            <li>
-              Último cambio recibido <strong>{ultima_sincronizacion ? formatear_fecha(ultima_sincronizacion, true) : 'Sin cambios desde que abriste la sesión'}</strong>
-            </li>
-            <li>
-              Idioma · zona horaria · moneda{' '}
-              <strong>
-                {nombre_idioma(configuracion.idioma)} · {configuracion.zona_horaria} · {configuracion.moneda}
-              </strong>
-            </li>
-          </ul>
-        </section>
-        <aside className="panel_control">
-          <div className="tarjeta pila">
-            <p>Las preferencias se guardan sólo en este navegador.</p>
-            <button
-              type="button"
-              className="boton boton_primario boton_grande"
-              onClick={() => {
-                guardar_preferencia('lateral_colapsada', lateral);
-                mostrar_aviso({ tipo: 'exito', titulo: 'Preferencias guardadas' });
-              }}
-            >
-              Guardar preferencias
-            </button>
             <UltimaActualizacion fecha={new Date()} />
           </div>
         </aside>

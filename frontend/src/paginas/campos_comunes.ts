@@ -8,7 +8,7 @@ import { obtener_etiqueta } from '../utilidades/formato';
 export const opciones_catalogo = (valores: readonly string[]) => opciones_desde(valores, obtener_etiqueta);
 
 /**
- * Opciones de un catálogo administrable (colección Catalogos de MongoDB): sólo los elementos activos,
+ * Opciones de un catálogo (colección Catalogos de MongoDB): sólo los elementos activos,
  * en el orden definido por el administrador. Es una función para leer siempre los valores vigentes.
  */
 export const opciones_de_catalogo =
@@ -102,7 +102,7 @@ export function campo_ubicacion(campo_direccion: string): DefinicionCampo {
  * cargados desde la base; los estados, niveles y roles son valores fijos del dominio.
  */
 export const OPCIONES = {
-  // Catálogos administrables (MongoDB)
+  // Catálogos de MongoDB
   tipos_emergencia: opciones_de_catalogo('tipos_emergencia'),
   tipos_necesidad: opciones_de_catalogo('tipos_necesidad'),
   tipos_donacion: opciones_de_catalogo('tipos_donacion'),

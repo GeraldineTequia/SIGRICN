@@ -1,6 +1,6 @@
 import { Check, Info, Search, Settings, ShieldCheck, Users, X } from 'lucide-react';
 import { useState } from 'react';
-import { PERMISOS, puede_gestionar_cuenta, type Permiso } from '@dominio/reglas/permisos';
+import { PERMISOS, motivo_rechazo_asignacion_rol, puede_gestionar_cuenta, type Permiso } from '@dominio/reglas/permisos';
 import { ESTADOS_CUENTA, ROLES, type Rol } from '@dominio/reglas/catalogos';
 import { useConfirmacion } from '../componentes/formularios/DialogoConfirmacion';
 import { EncabezadoPagina, RequierePermiso, useTituloPagina } from '../componentes/navegacion/DisenoPrincipal';
@@ -18,17 +18,20 @@ import { formatear_fecha, obtener_etiqueta } from '../utilidades/formato';
 const NOMBRES_PERMISO: Record<Permiso, string> = {
   consultar_informacion_operativa: 'Consultar información operativa',
   consultar_mapa_y_dashboard: 'Consultar mapa y dashboard',
-  exportar_informacion: 'Exportar información consultable',
+  exportar_informacion: 'Generar reportes PDF',
+  gestionar_emergencias: 'Registrar, editar y cambiar el estado de emergencias',
+  gestionar_zonas: 'Registrar, editar y clasificar zonas afectadas',
+  gestionar_centros_acopio: 'Registrar centros de acopio y cambiar su estado',
   crear_registros_operativos: 'Crear registros operativos',
   editar_registros_operativos: 'Editar registros operativos',
   eliminar_registros_operativos: 'Eliminar registros operativos',
   cambiar_estados: 'Cambiar estados',
   gestionar_recursos_y_fondos: 'Gestionar recursos y fondos',
   registrar_donaciones: 'Registrar donaciones',
+  donar: 'Donar en línea y consultar mis donaciones',
   gestionar_reportes_ciudadanos: 'Gestionar reportes ciudadanos',
   administrar_cuentas: 'Administrar cuentas, roles y estados',
   consultar_datos_restringidos: 'Datos personales restringidos',
-  administrar_configuracion: 'Administrar catálogos, configuración y ayuda',
 };
 
 /** Usuarios, roles y permisos (RF4): endpoints específicos, confirmación y auditoría. */
@@ -130,7 +133,9 @@ export function PaginaUsuarios() {
                     clave: 'rol',
                     titulo: 'Rol',
                     render: (cuenta) => {
-                      const gestionable = cuenta.id !== usuario?.id && puede_gestionar_cuenta(actor, cuenta.rol);
+                      // HU-005: sólo se ofrecen los roles que el actor puede asignar (el rol actual siempre aparece).
+                      const roles_asignables = ROLES.filter((rol) => rol === cuenta.rol || motivo_rechazo_asignacion_rol(actor, cuenta.rol, rol) === null);
+                      const gestionable = cuenta.id !== usuario?.id && puede_gestionar_cuenta(actor, cuenta.rol) && roles_asignables.length > 1;
                       return gestionable ? (
                         <select
                           className="control"
@@ -147,7 +152,7 @@ export function PaginaUsuarios() {
                             });
                           }}
                         >
-                          {ROLES.filter((rol) => puede_gestionar_cuenta(actor, cuenta.rol, rol)).map((rol) => (
+                          {roles_asignables.map((rol) => (
                             <option key={rol} value={rol}>
                               {obtener_etiqueta(rol)}
                             </option>
@@ -218,7 +223,7 @@ export function PaginaUsuarios() {
               <Settings size={20} aria-hidden="true" /> Panel de control
             </h2>
             <AvisoEnLinea tono="primario" icono={<Info size={20} />}>
-              <p>No puedes asignar permisos superiores a tu rol ni gestionar cuentas de rango superior.</p>
+              <p>No puedes asignar permisos superiores a tu rol. Un funcionario solo puede cambiar una cuenta de usuario a funcionario.</p>
               <p className="fila" style={{ gap: 6, marginTop: 6 }}>
                 <ShieldCheck size={15} aria-hidden="true" /> Confirma los cambios antes de aplicar.
               </p>

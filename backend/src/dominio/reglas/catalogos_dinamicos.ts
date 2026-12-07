@@ -1,18 +1,15 @@
 /**
- * Catálogos de negocio administrables (colección "Catalogos" de MongoDB).
+ * Catálogos de negocio (colección "Catalogos" de MongoDB).
  *
  * A diferencia de los valores de catalogos.ts (estados, roles, transiciones), que gobiernan la lógica
- * del sistema y por eso viven en el código, estas listas las mantiene un administrador desde la
- * aplicación. Este módulo NO contiene valores: sólo describe qué catálogos existen y guarda en memoria
- * los valores vigentes que la aplicación carga desde la base (backend al iniciar; frontend al abrir sesión).
+ * del sistema y por eso viven en el código, estas listas se guardan en la base de datos. Este módulo NO
+ * contiene valores: sólo describe qué catálogos existen y guarda en memoria los valores vigentes que la
+ * aplicación carga desde la base (backend al iniciar; frontend al abrir sesión).
  *
- * Reglas:
- * - El "valor" de un elemento es su clave de negocio (se guarda tal cual en los registros) y no cambia
- *   después de creado; sólo cambian su etiqueta, orden, icono y si está activo.
- * - Los elementos inactivos dejan de ofrecerse en formularios nuevos, pero los registros existentes que
- *   los usan siguen siendo válidos (la validación del backend acepta cualquier valor del catálogo).
- * - Los elementos protegidos sostienen reglas del código (p. ej. "Terremoto" para la regla de magnitud):
- *   no se pueden desactivar ni eliminar.
+ * - El "valor" de un elemento es su clave de negocio (se guarda tal cual en los registros).
+ * - Los elementos inactivos no se ofrecen en formularios nuevos, pero los registros existentes que los
+ *   usan siguen siendo válidos (la validación del backend acepta cualquier valor del catálogo).
+ * - Los elementos protegidos sostienen reglas del código (p. ej. "Terremoto" para la regla de magnitud).
  */
 
 export const TIPOS_CATALOGO = [
@@ -28,25 +25,9 @@ export const TIPOS_CATALOGO = [
 ] as const;
 export type TipoCatalogo = (typeof TIPOS_CATALOGO)[number];
 
-/** Nombre legible de cada catálogo (para la pantalla de administración). */
-export const NOMBRES_CATALOGO: Record<TipoCatalogo, string> = {
-  tipos_emergencia: 'Tipos de emergencia',
-  tipos_necesidad: 'Tipos de necesidad',
-  tipos_donacion: 'Tipos de donación',
-  metodos_donacion: 'Métodos de donación',
-  tipos_donacion_centro: 'Tipos de donación que recibe un centro',
-  tipos_recurso_material: 'Tipos de recurso material',
-  funciones_recurso_humano: 'Funciones de recurso humano',
-  origenes_fondo: 'Orígenes de fondos',
-  condiciones_vulnerabilidad: 'Condiciones de vulnerabilidad',
-};
-
 export function es_tipo_catalogo(valor: unknown): valor is TipoCatalogo {
   return typeof valor === 'string' && (TIPOS_CATALOGO as readonly string[]).includes(valor);
 }
-
-/** Iconos disponibles para los elementos de catálogo (el frontend los traduce a su librería de iconos). */
-export const ICONOS_CATALOGO = ['agua', 'alimentos', 'albergue', 'salud', 'ropa', 'higiene', 'transporte', 'apoyo', 'general'] as const;
 
 export interface ElementoCatalogo {
   id?: string;
@@ -113,7 +94,7 @@ export class RegistroCatalogos {
     return this._catalogos[tipo].find((elemento) => elemento.valor === valor);
   }
 
-  /** Etiqueta de un valor de cualquier catálogo administrable, si existe. */
+  /** Etiqueta de un valor de cualquier catálogo de la base de datos, si existe. */
   etiqueta(valor: string): string | undefined {
     return this._etiquetas.get(valor);
   }

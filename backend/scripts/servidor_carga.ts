@@ -7,7 +7,7 @@ import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import mongoose from 'mongoose';
 import { crear_aplicacion } from '../src/aplicacion_express';
-import { crear_contenedor, preparar_datos_administrables } from '../src/composicion/contenedor';
+import { crear_contenedor, preparar_datos_sistema } from '../src/composicion/contenedor';
 import { cargar_configuracion } from '../src/configuracion/entorno';
 
 (async () => {
@@ -24,7 +24,7 @@ import { cargar_configuracion } from '../src/configuracion/entorno';
     clave_cifrado_datos: crypto.randomBytes(32).toString('base64'),
   });
   const contenedor = crear_contenedor(configuracion);
-  await preparar_datos_administrables(contenedor);
+  await preparar_datos_sistema(contenedor);
   const servidor = http.createServer(crear_aplicacion(contenedor)).listen(0, '127.0.0.1', () => {
     console.log(`LISTO ${(servidor.address() as AddressInfo).port}`);
   });

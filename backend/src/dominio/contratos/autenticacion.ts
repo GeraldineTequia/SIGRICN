@@ -24,10 +24,16 @@ export interface IRepositorioUsuarios extends IRepositorioEntidad {
   registrar_ultima_sesion(id: string, fecha: Date): Promise<void>;
 }
 
+export type ResultadoVerificacionCodigo = 'valido' | 'incorrecto' | 'vencido' | 'sin_codigo';
+
 export interface IRepositorioTokensRecuperacion {
   guardar(usuario_id: string, token_hash: string, vence_en: Date): Promise<void>;
-  /** Marca el token como usado de forma atómica y devuelve el usuario, o null si es inválido, vencido o ya usado. */
-  consumir(token_hash: string, ahora: Date): Promise<string | null>;
+  /**
+   * HU-004. Compara el código con el último código sin usar del usuario. Si coincide y está vigente
+   * lo marca como usado de forma atómica. Los intentos fallidos se cuentan y, al llegar al máximo,
+   * el código queda invalidado (evita adivinarlo por fuerza bruta).
+   */
+  verificar(usuario_id: string, token_hash: string, ahora: Date, intentos_maximos: number): Promise<ResultadoVerificacionCodigo>;
   invalidar_de_usuario(usuario_id: string): Promise<void>;
 }
 

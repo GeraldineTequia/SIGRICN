@@ -1,4 +1,4 @@
-import { ArrowUpDown, Plus, Save, ShieldCheck } from 'lucide-react';
+import { ArrowUpDown, Pencil, Plus, Save, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 import { ESQUEMA_NECESIDAD } from '@dominio/validacion/esquemas';
 import { CamposFormulario, ResumenErrores } from '../../componentes/formularios/CamposFormulario';
@@ -8,6 +8,7 @@ import { EncabezadoPagina, useTituloPagina } from '../../componentes/navegacion/
 import { BarraFiltros } from '../../componentes/tablas/Filtros';
 import { Paginacion } from '../../componentes/tablas/TablaDatos';
 import {
+  AvisoEnLinea,
   BarraProgreso,
   Cargando,
   ErrorCarga,
@@ -76,9 +77,12 @@ const CAMPOS_NECESIDAD: DefinicionCampo[] = [
 function PanelNecesidad({
   seleccionada,
   al_terminar,
+  al_editar_existente,
 }: {
   seleccionada: RegistroBase | null;
   al_terminar: () => void;
+  /** HU-028 escenario 3: abre la necesidad ya registrada para actualizarla. */
+  al_editar_existente: (necesidad: RegistroBase) => void;
 }) {
   const formulario = useFormularioEntidad<RegistroBase>({
     campos: CAMPOS_NECESIDAD,
@@ -109,7 +113,24 @@ function PanelNecesidad({
           </strong>
         </p>
       )}
-      <ResumenErrores errores={formulario.errores} campos={CAMPOS_NECESIDAD} />
+      {formulario.errores.necesidad_existente ? (
+        <AvisoEnLinea tono="advertencia" titulo="Esta necesidad ya está registrada" rol="alert">
+          <p>Ya existe una necesidad abierta del mismo tipo para este destinatario. ¿Quieres actualizarla?</p>
+          <button
+            type="button"
+            className="boton boton_primario"
+            style={{ marginTop: 8 }}
+            onClick={async () => {
+              const existente = await servicio_necesidades.obtener(formulario.errores.necesidad_existente).catch(() => null);
+              if (existente) al_editar_existente(existente);
+            }}
+          >
+            <Pencil size={18} aria-hidden="true" /> Actualizar la necesidad existente
+          </button>
+        </AvisoEnLinea>
+      ) : (
+        <ResumenErrores errores={formulario.errores} campos={CAMPOS_NECESIDAD} />
+      )}
       <CamposFormulario
         campos={CAMPOS_NECESIDAD}
         datos={formulario.datos}
@@ -330,6 +351,7 @@ export function PaginaNecesidades() {
               key={`${seleccionada?.id ?? 'nueva'}-${clave_formulario}`}
               seleccionada={seleccionada}
               al_terminar={terminar}
+              al_editar_existente={establecer_seleccionada}
             />
           ) : (
             <div className="tarjeta pila">

@@ -1,12 +1,12 @@
 import { cargar_configuracion, describir_configuracion_segura, ocultar_secretos, validar_configuracion } from './configuracion/entorno';
-import { crear_contenedor, preparar_datos_administrables, recargar_datos_administrables } from './composicion/contenedor';
+import { crear_contenedor, preparar_datos_sistema, recargar_datos_sistema } from './composicion/contenedor';
 import { crear_aplicacion } from './aplicacion_express';
 import { conectar_mongodb, desconectar_mongodb } from './infraestructura/persistencia/conexion';
 import { crear_indices_colecciones_nuevas } from './infraestructura/persistencia/modelos/modelos';
 
 const INTERVALO_VERIFICACION_ZONAS_MS = 15 * 60_000;
 /** Si hay varias instancias del servidor, cada una relee periódicamente los catálogos y la configuración. */
-const INTERVALO_RECARGA_DATOS_ADMINISTRABLES_MS = 5 * 60_000;
+const INTERVALO_RECARGA_DATOS_SISTEMA_MS = 5 * 60_000;
 
 /**
  * Punto de entrada. Si la configuración o la conexión con MongoDB fallan, el proceso termina
@@ -32,7 +32,7 @@ async function iniciar(): Promise<void> {
   }
 
   const contenedor = crear_contenedor(configuracion);
-  const preparados = await preparar_datos_administrables(contenedor);
+  const preparados = await preparar_datos_sistema(contenedor);
   console.log(
     `Catálogos y configuración cargados desde MongoDB (sembrados ahora: ${preparados.catalogos} elementos de catálogo, ` +
       `${preparados.configuracion ? 'configuración del sistema' : 'sin cambios en configuración'}, ${preparados.articulos} artículos de ayuda).`,
@@ -54,8 +54,8 @@ async function iniciar(): Promise<void> {
   }, INTERVALO_VERIFICACION_ZONAS_MS);
 
   const recarga = setInterval(() => {
-    recargar_datos_administrables(contenedor).catch((error: Error) => console.error('[catálogos]', ocultar_secretos(error.message)));
-  }, INTERVALO_RECARGA_DATOS_ADMINISTRABLES_MS);
+    recargar_datos_sistema(contenedor).catch((error: Error) => console.error('[catálogos]', ocultar_secretos(error.message)));
+  }, INTERVALO_RECARGA_DATOS_SISTEMA_MS);
 
   const detener = async () => {
     clearInterval(verificacion);

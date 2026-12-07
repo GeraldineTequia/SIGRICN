@@ -1,3 +1,4 @@
+import { METODO_DONACION_ESPECIE, TIPO_DONACION_MONETARIA } from '@dominio/reglas/catalogos';
 import { useConfirmacion } from '../../componentes/formularios/DialogoConfirmacion';
 import type { DefinicionCampo } from '../../componentes/formularios/tipos_formulario';
 import { EncabezadoPagina, useTituloPagina } from '../../componentes/navegacion/DisenoPrincipal';
@@ -65,7 +66,7 @@ function SeccionDonaciones() {
         texto_boton_nuevo: 'Registrar donación',
         // "Monetaria" y "Especie" son elementos protegidos del catálogo (sostienen la regla de método de pago);
         // el método inicial es el primer método activo de la base que admite dinero.
-        valores_iniciales: { fecha: new Date().toISOString(), tipo: 'Monetaria', metodo_pago: OPCIONES.metodos().find((opcion) => opcion.valor !== 'Especie')?.valor ?? null },
+        valores_iniciales: { fecha: new Date().toISOString(), tipo: TIPO_DONACION_MONETARIA, metodo_pago: OPCIONES.metodos().find((opcion) => opcion.valor !== METODO_DONACION_ESPECIE)?.valor ?? null },
         clase_modal: 'modal_donaciones',
       }}
       puede_editar_fila={(fila) => fila.es_editable === true}

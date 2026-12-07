@@ -20,15 +20,3 @@ export function IconoCatalogo({ tipo, valor, tamano = 16 }: { tipo: TipoCatalogo
   const Icono = ICONOS[icono] ?? Package;
   return <Icono size={tamano} aria-hidden="true" />;
 }
-
-export const NOMBRES_ICONOS: Record<string, string> = {
-  agua: 'Agua',
-  alimentos: 'Alimentos',
-  albergue: 'Albergue',
-  salud: 'Salud',
-  ropa: 'Ropa',
-  higiene: 'Higiene',
-  transporte: 'Transporte',
-  apoyo: 'Apoyo',
-  general: 'General',
-};

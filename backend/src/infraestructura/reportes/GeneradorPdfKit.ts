@@ -44,7 +44,7 @@ export class GeneradorPdfKit implements IGeneradorPdf {
     if (seccion.nota) pdf.font('Helvetica-Oblique').fontSize(8.5).fillColor(COLOR_TEXTO).text(seccion.nota, MARGEN);
     pdf.moveDown(0.3);
     if (seccion.filas.length === 0) {
-      pdf.font('Helvetica').fontSize(10).fillColor(COLOR_TEXTO).text('Sin registros para esta categoría.', MARGEN).moveDown();
+      pdf.font('Helvetica').fontSize(10).fillColor(COLOR_TEXTO).text('No hay información registrada.', MARGEN).moveDown();
       return;
     }
     const total_relativo = seccion.columnas.reduce((suma, columna) => suma + columna.ancho, 0);

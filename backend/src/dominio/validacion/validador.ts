@@ -30,8 +30,10 @@ export interface ReglaCampo {
   max_longitud?: number;
   minimo?: number;
   maximo?: number;
+  /** Mensaje que reemplaza al genérico cuando el número queda fuera de [minimo, maximo]. */
+  mensaje_rango?: string;
   /**
-   * Valores permitidos. Puede ser una función: los catálogos administrables se leen de la base de datos
+   * Valores permitidos. Puede ser una función: los catálogos de la base de datos se leen de la base de datos
    * y la función devuelve los vigentes en el momento de validar.
    */
   valores?: readonly string[] | (() => readonly string[]);
@@ -106,9 +108,9 @@ function validar_valor(valor: unknown, regla: ReglaCampo): { valor?: unknown; er
       if (!Number.isFinite(numero)) return { error: `${etiqueta} debe ser un número válido.` };
       if (regla.tipo === 'entero' && !Number.isInteger(numero)) return { error: `${etiqueta} debe ser un número entero.` };
       if (regla.minimo !== undefined && numero < regla.minimo)
-        return { error: `${etiqueta} debe ser mayor o igual a ${regla.minimo}.` };
+        return { error: regla.mensaje_rango ?? `${etiqueta} debe ser mayor o igual a ${regla.minimo}.` };
       if (regla.maximo !== undefined && numero > regla.maximo)
-        return { error: `${etiqueta} debe ser menor o igual a ${regla.maximo}.` };
+        return { error: regla.mensaje_rango ?? `${etiqueta} debe ser menor o igual a ${regla.maximo}.` };
       return { valor: numero };
     }
     case 'fecha': {

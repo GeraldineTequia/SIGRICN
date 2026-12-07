@@ -6,6 +6,7 @@ import { ClientePrueba, cerrar_entorno, cliente_con_rol, datos_emergencia, datos
 let entorno: EntornoPrueba;
 let usuario: ClientePrueba;
 let funcionario: ClientePrueba;
+let administrador: ClientePrueba;
 let emergencia_id: string;
 let clave = 0;
 const nueva_clave = () => `inventario-${Date.now()}-${(clave += 1)}`;
@@ -14,7 +15,8 @@ beforeAll(async () => {
   entorno = await preparar_entorno();
   usuario = (await cliente_con_rol(entorno.aplicacion, 'usuario')).cliente;
   funcionario = (await cliente_con_rol(entorno.aplicacion, 'funcionario')).cliente;
-  emergencia_id = (await funcionario.post('/api/emergencias', datos_emergencia({ titulo: 'Emergencia de inventario y fondos' }))).body.datos.id;
+  administrador = (await cliente_con_rol(entorno.aplicacion, 'administrador')).cliente;
+  emergencia_id = (await administrador.post('/api/emergencias', datos_emergencia({ titulo: 'Emergencia de inventario y fondos' }))).body.datos.id;
 });
 afterAll(cerrar_entorno);
 
@@ -26,7 +28,7 @@ describe('EP-04 / HU-016 · Zonas ordenadas por prioridad', () => {
       ['media', 'Barrio Medio'],
       ['alta', 'Barrio Alto'],
     ]) {
-      expect((await funcionario.post('/api/zonas', datos_zona(emergencia_id, { prioridad, barrio }))).status).toBe(201);
+      expect((await administrador.post('/api/zonas', datos_zona(emergencia_id, { prioridad, barrio }))).status).toBe(201);
     }
     const zonas = (await usuario.get(`/api/zonas?catastrofe_id=${emergencia_id}`)).body.datos.map((zona: { prioridad: string }) => zona.prioridad);
     expect(zonas).toEqual(['critica', 'alta', 'media', 'baja']);
@@ -124,7 +126,7 @@ describe('HU-048 · Las donaciones confirmadas suman a los fondos', () => {
   const resumen = async () => (await funcionario.get(`/api/fondos/resumen?catastrofe_id=${otra_emergencia}`)).body.datos;
 
   beforeAll(async () => {
-    otra_emergencia = (await funcionario.post('/api/emergencias', datos_emergencia({ titulo: 'Emergencia con donaciones' }))).body.datos.id;
+    otra_emergencia = (await administrador.post('/api/emergencias', datos_emergencia({ titulo: 'Emergencia con donaciones' }))).body.datos.id;
   });
 
   it('escenario 2: una donación pendiente o rechazada no suma al saldo, pero se informa como pendiente', async () => {

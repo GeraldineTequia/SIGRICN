@@ -44,6 +44,7 @@ export function PaginaEmergencias() {
       texto_busqueda="Buscar por título, municipio o fuente…"
       orden_inicial="-fecha_inicio"
       ruta_nuevo="/emergencias/nueva"
+      permiso_escritura="gestionar_emergencias"
       ruta_detalle={(fila) => `/emergencias/${fila.id}`}
       ruta_edicion={(fila) => `/emergencias/${fila.id}/editar`}
       puede_editar_fila={(fila) => fila.es_editable !== false}

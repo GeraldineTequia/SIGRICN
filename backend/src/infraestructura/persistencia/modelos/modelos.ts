@@ -153,6 +153,10 @@ export const ModeloDonacion = crear_modelo('Donacion', HEREDADAS.donaciones, {
   donanteNombre: String,
   descripcion: String,
   registradoPor: Mixto,
+  // EP-11: donación ciudadana en línea
+  origen: String,
+  referenciaPago: String,
+  fechaRespuestaPago: Mixto,
 });
 
 /* -------------------------------- Nuevas -------------------------------- */
@@ -336,9 +340,10 @@ export const ModeloTokenRecuperacion = crear_modelo('TokenRecuperacion', NUEVAS.
   tokenHash: String,
   venceEn: Date,
   usadoEn: Date,
+  intentosFallidos: Number,
 });
 
-/* --------------- Catálogos, configuración y contenido administrables --------------- */
+/* --------------------- Catálogos, configuración y ayuda --------------------- */
 
 export const ModeloCatalogo = crear_modelo('Catalogo', NUEVAS.catalogos, {
   tipo: String,

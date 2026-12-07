@@ -6,7 +6,7 @@ import type {
   ConfiguracionSistema,
   CuentaDirectorio,
   Donacion,
-  ElementoCatalogoApi,
+  Listado,
   ElementoMapa,
   Emergencia,
   Fondo,
@@ -50,14 +50,14 @@ export const servicio_autenticacion = {
     establecer_token_csrf('');
   },
   async registrar(datos: Record<string, unknown>): Promise<string> {
-    return (await solicitar('/auth/registro', { metodo: 'POST', cuerpo: datos, silenciar_expiracion: true })).mensaje ?? 'Cuenta creada.';
+    return (await solicitar('/auth/registro', { metodo: 'POST', cuerpo: datos, silenciar_expiracion: true })).mensaje ?? 'Tu cuenta fue creada con éxito.';
   },
   async solicitar_recuperacion(correo: string): Promise<{ mensaje: string; correo_configurado: boolean }> {
     const respuesta = await solicitar<{ correo_configurado: boolean }>('/auth/recuperar-contrasena', { metodo: 'POST', cuerpo: { correo }, silenciar_expiracion: true });
     return { mensaje: respuesta.mensaje ?? '', correo_configurado: respuesta.datos.correo_configurado };
   },
   async restablecer(datos: Record<string, unknown>): Promise<string> {
-    return (await solicitar('/auth/restablecer-contrasena', { metodo: 'POST', cuerpo: datos, silenciar_expiracion: true })).mensaje ?? 'Contraseña actualizada.';
+    return (await solicitar('/auth/restablecer-contrasena', { metodo: 'POST', cuerpo: datos, silenciar_expiracion: true })).mensaje ?? 'Tu contraseña fue actualizada.';
   },
   /** Registra actividad del usuario cuando trabaja sin generar solicitudes (por ejemplo, llenando un formulario). */
   async registrar_actividad(): Promise<void> {
@@ -102,8 +102,32 @@ export const servicio_personas = {
 export const servicio_necesidades = crear_servicio_entidad<RegistroBase>('/necesidades');
 export const servicio_centros = crear_servicio_entidad<RegistroBase>('/centros-donacion');
 
+/** EP-11: donación ciudadana en línea (HU-041, HU-043, HU-044). */
+export interface MiDonacion {
+  id: string;
+  catastrofe_id: string;
+  emergencia_titulo?: string;
+  valor: number;
+  metodo_pago: string;
+  fecha: string;
+  estado: string;
+  referencia_pago: string | null;
+}
+
 export const servicio_donaciones = {
   ...crear_servicio_entidad<Donacion>('/donaciones'),
+  async mias(parametros: ParametrosListado = {}, automatica = false): Promise<Listado<MiDonacion>> {
+    const respuesta = await solicitar<MiDonacion[]>('/donaciones/mias', { parametros, automatica });
+    return { elementos: respuesta.datos, paginacion: respuesta.paginacion ?? { total: respuesta.datos.length, pagina: 1, limite: respuesta.datos.length, total_paginas: 1 } };
+  },
+  async donar_en_linea(datos: { catastrofe_id: string; valor: number; metodo_pago: string }) {
+    const respuesta = await solicitar<{ donacion: Donacion; referencia: string; pasarela_simulada: boolean }>('/donaciones/en-linea', { metodo: 'POST', cuerpo: datos });
+    return { ...respuesta.datos, mensaje: respuesta.mensaje ?? 'Donación iniciada.' };
+  },
+  async responder_pago_prueba(referencia: string, resultado: 'aprobado' | 'rechazado') {
+    const respuesta = await solicitar<Donacion>('/donaciones/pasarela-prueba/respuesta', { metodo: 'POST', cuerpo: { referencia, resultado } });
+    return { registro: respuesta.datos, mensaje: respuesta.mensaje ?? '' };
+  },
   async cambiar_estado(id: string, estado: string) {
     const respuesta = await solicitar<Donacion>(`/donaciones/${id}/estado`, { metodo: 'PATCH', cuerpo: { estado } });
     return { registro: respuesta.datos, mensaje: respuesta.mensaje ?? 'Estado actualizado.' };
@@ -224,7 +248,7 @@ export const servicio_alertas = {
 };
 
 export const servicio_catalogos = {
-  /** Catálogos administrables (colección Catalogos) y valores fijos del dominio. */
+  /** Catálogos de MongoDB (colección Catalogos) y valores fijos del dominio. */
   async valores(automatica = false): Promise<ValoresCatalogos> {
     return (await solicitar<ValoresCatalogos>('/catalogos/valores', { automatica })).datos;
   },
@@ -236,16 +260,10 @@ export const servicio_catalogos = {
   },
 };
 
-/* ---------------- Administración de catálogos, configuración y ayuda ---------------- */
-export const servicio_elementos_catalogo = crear_servicio_entidad<ElementoCatalogoApi>('/catalogos/elementos');
-
+/* ---------------- Configuración del sistema y ayuda (sólo lectura en la interfaz) ---------------- */
 export const servicio_configuracion = {
   async obtener(automatica = false): Promise<ConfiguracionSistema> {
     return (await solicitar<ConfiguracionSistema>('/configuracion/sistema', { automatica })).datos;
-  },
-  async actualizar(cambios: Record<string, unknown>): Promise<{ registro: ConfiguracionSistema; mensaje: string }> {
-    const respuesta = await solicitar<ConfiguracionSistema>('/configuracion/sistema', { metodo: 'PATCH', cuerpo: cambios });
-    return { registro: respuesta.datos, mensaje: respuesta.mensaje ?? 'Configuración actualizada.' };
   },
 };
 
@@ -253,4 +271,6 @@ export const servicio_articulos_ayuda = crear_servicio_entidad<ArticuloAyuda>('/
 
 export const servicio_reportes_pdf = {
   generar: (parametros: Record<string, string>) => descargar('/reportes-pdf', parametros),
+  /** HU-056: informe completo de una emergencia. */
+  informe_emergencia: (emergencia_id: string) => descargar(`/reportes-pdf/emergencias/${encodeURIComponent(emergencia_id)}`),
 };

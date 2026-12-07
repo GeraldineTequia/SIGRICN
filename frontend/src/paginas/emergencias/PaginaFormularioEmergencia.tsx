@@ -47,7 +47,7 @@ export function PaginaFormularioEmergencia() {
     return <ErrorCarga mensaje="La emergencia está finalizada y no se puede editar." codigo={409} />;
   }
   return (
-    <RequierePermiso permiso={es_edicion ? 'editar_registros_operativos' : 'crear_registros_operativos'}>
+    <RequierePermiso permiso="gestionar_emergencias">
       <PaginaFormulario<Emergencia>
         titulo="Registrar / editar / clasificar emergencia"
         descripcion="Formulario validado y prevención de errores."

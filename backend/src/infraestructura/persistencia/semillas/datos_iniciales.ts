@@ -1,11 +1,11 @@
 import type { ElementoCatalogo, TipoCatalogo } from '../../../dominio/reglas/catalogos_dinamicos';
 
 /**
- * DATOS INICIALES (semilla) de las colecciones administrables.
+ * DATOS INICIALES (semilla) de las colecciones de datos del sistema.
  *
  * Sólo se usan para poblar MongoDB la PRIMERA vez (base vacía o catálogo sin elementos).
  * La aplicación nunca los lee en tiempo de ejecución: a partir de la siembra, la única fuente es la
- * base de datos y el administrador los modifica desde "Administración › Catálogos y contenido".
+ * base de datos. Los catálogos de negocio quedan fijos: no hay pantalla para editarlos.
  * Editar este archivo NO cambia una base ya sembrada.
  */
 
@@ -150,10 +150,5 @@ export const ARTICULOS_AYUDA_INICIALES: { titulo: string; contenido: string }[] 
   {
     titulo: 'Documentación técnica',
     contenido: 'Arquitectura, base de datos, configuración, integraciones, instalación y mantenimiento están en README.md y en la carpeta docs/ del proyecto.',
-  },
-  {
-    titulo: 'Administrar catálogos y contenido',
-    contenido:
-      'Administración → «Catálogos y contenido» (sólo administradores). Agrega o desactiva tipos de emergencia, de necesidad, de donación y demás listas; edita los artículos de ayuda, el equipo y los parámetros operativos. Los valores protegidos sostienen reglas del sistema y no se pueden desactivar.',
   },
 ];

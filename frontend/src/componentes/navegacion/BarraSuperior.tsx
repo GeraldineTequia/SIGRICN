@@ -1,4 +1,4 @@
-import { Bell, ChevronDown, LogOut, Menu, Moon, Settings, User } from 'lucide-react';
+import { Bell, ChevronDown, LogOut, Menu, Moon, User } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useSesion } from '../../contextos/ContextoSesion';
@@ -46,9 +46,6 @@ function MenuUsuario() {
         <div className="menu_desplegable" role="menu" aria-label="Opciones de la cuenta">
           <Link to="/perfil" role="menuitem" onClick={() => establecer_abierto(false)}>
             <User size={18} aria-hidden="true" /> Mi perfil
-          </Link>
-          <Link to="/configuracion" role="menuitem" onClick={() => establecer_abierto(false)}>
-            <Settings size={18} aria-hidden="true" /> Configuración
           </Link>
           <button type="button" role="menuitemcheckbox" aria-checked={tema === 'oscuro'} className="elemento_menu" onClick={alternar_tema}>
             <Moon size={18} aria-hidden="true" /> Modo oscuro

@@ -13,6 +13,30 @@ export interface ResultadoEnvioCorreo {
   detalle: string;
 }
 
+/** EP-11: métodos con los que un ciudadano paga una donación en línea. */
+export const METODOS_PAGO_EN_LINEA = ['PSE', 'Tarjeta', 'Transferencia'] as const;
+export type MetodoPagoEnLinea = (typeof METODOS_PAGO_EN_LINEA)[number];
+
+export interface SolicitudPago {
+  donacion_id: string;
+  valor: number;
+  metodo_pago: MetodoPagoEnLinea;
+  correo_donante: string;
+}
+
+/** Respuesta de la pasarela: mientras no llegue, la donación queda "pendiente" (HU-044). */
+export type ResultadoPago = 'aprobado' | 'rechazado';
+
+/**
+ * Pasarela de pagos (EP-11). La implementación actual es SIMULADA (modo prueba): no mueve dinero.
+ * Para integrar una pasarela real basta con otra implementación de este contrato y su webhook.
+ */
+export interface IPasarelaPagos {
+  readonly es_simulada: boolean;
+  /** Inicia el cobro y devuelve la referencia con la que la pasarela responderá después. */
+  iniciar_pago(solicitud: SolicitudPago): Promise<{ referencia: string }>;
+}
+
 export interface IServicioCorreo {
   esta_configurado(): boolean;
   enviar(mensaje: MensajeCorreo): Promise<ResultadoEnvioCorreo>;

@@ -3,6 +3,7 @@ import { tiene_permiso, type Permiso } from '@dominio/reglas/permisos';
 import { al_expirar_sesion } from '../servicios/cliente_api';
 import { servicio_autenticacion } from '../servicios/servicios';
 import type { Usuario } from '../tipos/api';
+import { borrar_datos_de_sesion, guardar_preferencia } from '../utilidades/almacenamiento_local';
 import { useAvisos } from './ContextoAvisos';
 
 interface ValorSesion {
@@ -54,6 +55,7 @@ export function ProveedorSesion({ children }: { children: ReactNode }) {
     (mensaje: string) => {
       establecer_usuario((actual) => {
         if (actual) mostrar_aviso({ tipo: 'advertencia', titulo: 'Sesión finalizada', mensaje, persistente: true });
+        borrar_datos_de_sesion();
         return null;
       });
       establecer_segundos(null);
@@ -79,6 +81,7 @@ export function ProveedorSesion({ children }: { children: ReactNode }) {
       } catch {
         // Aunque el servidor no responda, se limpia la sesión local.
       }
+      borrar_datos_de_sesion();
       establecer_usuario(null);
       establecer_segundos(null);
       mostrar_aviso({ tipo: motivo ? 'advertencia' : 'informacion', titulo: motivo ?? 'Sesión cerrada correctamente.', persistente: Boolean(motivo) });
@@ -129,6 +132,9 @@ export function ProveedorSesion({ children }: { children: ReactNode }) {
     async (correo: string, password: string) => {
       const { datos, mensaje } = await servicio_autenticacion.iniciar_sesion(correo, password);
       ultimo_latido.current = Date.now();
+      // Cada inicio de sesión empieza con el panel lateral abierto y sus desplegables cerrados.
+      guardar_preferencia('lateral_colapsada', false);
+      guardar_preferencia('grupos_menu', {});
       establecer_usuario(datos.usuario);
       establecer_inactividad(datos.inactividad_minutos);
       mostrar_aviso({ tipo: 'exito', titulo: mensaje });

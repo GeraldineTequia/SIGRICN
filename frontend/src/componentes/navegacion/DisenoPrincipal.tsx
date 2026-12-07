@@ -2,6 +2,7 @@ import { Clock } from 'lucide-react';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { Link, Navigate, Outlet, useLocation } from 'react-router-dom';
 import type { Permiso } from '@dominio/reglas/permisos';
+import { useAplicarTema } from '../../contextos/ContextoTema';
 import { ProveedorDatosSistema } from '../../contextos/ContextoDatosSistema';
 import { useSesion } from '../../contextos/ContextoSesion';
 import { leer_preferencia, guardar_preferencia } from '../../utilidades/almacenamiento_local';
@@ -40,7 +41,7 @@ function AvisoInactividad() {
             Cerrar sesión
           </button>
           <button type="button" className="boton boton_primario" onClick={continuar_sesion}>
-            Seguir conectado
+            Continuar activo
           </button>
         </>
       }
@@ -60,6 +61,7 @@ function AvisoInactividad() {
  * Antes de mostrarlas se cargan los catálogos y la configuración del sistema desde la base.
  */
 export function DisenoPrincipal() {
+  useAplicarTema();
   const { usuario, cargando } = useSesion();
   const ubicacion = useLocation();
   const [titulo, establecer_titulo] = useState<TituloPagina>({ titulo: 'Centro de mando' });
@@ -108,7 +110,7 @@ export function RequierePermiso({ permiso, children }: { permiso: Permiso; child
   if (!puede(permiso)) {
     return (
       <div className="tarjeta">
-        <ErrorCarga mensaje="No tienes permisos para esta sección." codigo={403} />
+        <ErrorCarga mensaje="No tienes permisos para realizar esta acción" codigo={403} />
         <p style={{ marginTop: 12 }}>
           <Link to="/">Volver al dashboard</Link>
         </p>

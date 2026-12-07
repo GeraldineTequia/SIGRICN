@@ -1,6 +1,5 @@
 import { AlertCircle } from 'lucide-react';
 import { useEffect, useId, useState, type ReactNode } from 'react';
-import { useSuscripcionCatalogos } from '../../contextos/ContextoDatosSistema';
 import { a_fecha_local, desde_fecha_local, obtener_etiqueta } from '../../utilidades/formato';
 import type { RegistroBase } from '../../tipos/api';
 import { resolver_opciones, type DefinicionCampo, type OpcionCampo } from './tipos_formulario';
@@ -106,7 +105,6 @@ function SelectorReferencia({ id, definicion, valor, datos, al_cambiar, deshabil
 
 /** Control de formulario según su definición declarativa. */
 export function Campo({ definicion, valor, error, datos, al_cambiar, deshabilitado }: PropiedadesCampo) {
-  useSuscripcionCatalogos();
   const id = useId();
   const opciones = con_valores_guardados(resolver_opciones(definicion.opciones), valor);
   const descripcion = error ? `${id}-error` : definicion.ayuda ? `${id}-ayuda` : undefined;
@@ -211,7 +209,7 @@ export function Campo({ definicion, valor, error, datos, al_cambiar, deshabilita
         <input
           {...comunes}
           type={definicion.tipo === 'correo' ? 'email' : definicion.tipo === 'telefono' ? 'tel' : 'text'}
-          autoComplete={definicion.tipo === 'correo' ? 'email' : definicion.tipo === 'telefono' ? 'tel' : 'off'}
+          autoComplete={definicion.autocompletar ?? (definicion.tipo === 'correo' ? 'email' : definicion.tipo === 'telefono' ? 'tel' : 'off')}
           value={String(valor ?? '')}
           onChange={(evento) => cambiar(evento.target.value)}
           maxLength={300}

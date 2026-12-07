@@ -84,7 +84,7 @@ describe('Validación del formulario de emergencias (misma regla que el backend)
   });
 });
 
-describe('Catálogos administrables (sin valores fijos en el código)', () => {
+describe('Catálogos de la base de datos (sin valores fijos en el código)', () => {
   it('las opciones se leen de los catálogos cargados: sólo los activos y en su orden', () => {
     expect(resolver_opciones(OPCIONES.tipos_emergencia).map((opcion) => opcion.valor)).toEqual(['Terremoto', 'Incendio forestal']);
   });

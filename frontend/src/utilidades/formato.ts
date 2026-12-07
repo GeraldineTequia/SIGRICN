@@ -1,7 +1,7 @@
 import { obtener_etiqueta } from '@dominio/reglas/catalogos';
 import { idioma_vigente, zona_horaria_vigente } from './configuracion_regional';
 
-/** Etiqueta legible: catálogos administrables (MongoDB) primero, luego valores fijos del dominio. */
+/** Etiqueta legible: catálogos de MongoDB primero, luego valores fijos del dominio. */
 export { obtener_etiqueta };
 
 export function formatear_fecha(valor: unknown, con_hora = false): string {

@@ -35,7 +35,7 @@ export function crear_rutas_autenticacion(contenedor: Contenedor, limites: Retur
     limites.registro,
     asincrono(async (solicitud, respuesta) => {
       const usuario = await autenticacion.registrar(solicitud.body);
-      responder(respuesta, { usuario }, 201, 'Cuenta creada. Ya puedes iniciar sesión.');
+      responder(respuesta, { usuario }, 201, 'Tu cuenta fue creada con éxito.');
     }),
   );
 
@@ -100,7 +100,7 @@ export function crear_rutas_autenticacion(contenedor: Contenedor, limites: Retur
     limites.recuperacion,
     asincrono(async (solicitud, respuesta) => {
       await autenticacion.restablecer_contrasena(solicitud.body);
-      responder(respuesta, null, 200, 'Contraseña actualizada. Inicia sesión con tu nueva contraseña.');
+      responder(respuesta, null, 200, 'Tu contraseña fue actualizada.');
     }),
   );
 

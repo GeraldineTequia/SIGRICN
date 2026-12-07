@@ -20,6 +20,16 @@ export function guardar_preferencia(clave: string, valor: unknown): void {
   }
 }
 
+/** Al cerrar sesión: borra los borradores de formularios para que el siguiente usuario no los vea. */
+export function borrar_datos_de_sesion(): void {
+  try {
+    const claves = Object.keys(window.localStorage).filter((clave) => clave.startsWith('sgricn:borrador:'));
+    for (const clave of claves) window.localStorage.removeItem(clave);
+  } catch {
+    // Sin almacenamiento disponible.
+  }
+}
+
 export function borrar_preferencia(clave: string): void {
   try {
     window.localStorage.removeItem(`sgricn:${clave}`);

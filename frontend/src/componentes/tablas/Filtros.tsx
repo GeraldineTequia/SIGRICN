@@ -1,6 +1,5 @@
 import { X } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
-import { useSuscripcionCatalogos } from '../../contextos/ContextoDatosSistema';
 import { useConsulta } from '../../hooks/useConsulta';
 import { servicio_catalogos } from '../../servicios/servicios';
 import { resolver_opciones, type FuenteOpciones, type OpcionCampo } from '../formularios/tipos_formulario';
@@ -26,7 +25,6 @@ interface PropiedadesFiltros {
  * La búsqueda espera a que el usuario deje de escribir (no consulta en cada pulsación).
  */
 export function BarraFiltros({ filtros, valores, al_cambiar, con_busqueda = true, texto_busqueda = 'Buscar…', extra }: PropiedadesFiltros) {
-  useSuscripcionCatalogos();
   const id = useId();
   const [busqueda, establecer_busqueda] = useState(valores.busqueda ?? '');
   const necesita_ubicaciones = filtros.some((filtro) => filtro.tipo === 'departamento' || filtro.tipo === 'municipio');

@@ -24,7 +24,7 @@ export function PaginaFormularioZona() {
   if (identificador && consulta.error) return <ErrorCarga mensaje={consulta.error} codigo={consulta.codigo_error} />;
   if (identificador && !consulta.datos) return <Cargando />;
   return (
-    <RequierePermiso permiso={identificador ? 'editar_registros_operativos' : 'crear_registros_operativos'}>
+    <RequierePermiso permiso="gestionar_zonas">
       <PaginaFormulario<Zona>
         titulo={identificador ? 'Editar zona afectada' : 'Registrar zona afectada'}
         descripcion="Ubicación por dirección, emergencia asociada, daños, nivel y porcentaje de afectación."
@@ -34,7 +34,7 @@ export function PaginaFormularioZona() {
         esquema_edicion={ESQUEMA_ZONA}
         servicio={servicio_zonas}
         registro={consulta.datos}
-        valores_iniciales={{ pais: 'Colombia', estado: 'activa', prioridad: 'media', catastrofe_id: parametros.get('catastrofe_id') ?? '' }}
+        valores_iniciales={{ pais: 'Colombia', estado: 'activa', catastrofe_id: parametros.get('catastrofe_id') ?? '' }}
         entidades={['zonas']}
         ruta_destino={(guardada) => `/zonas/${guardada.id}`}
         ruta_cancelar={identificador ? `/zonas/${identificador}` : '/zonas'}
@@ -176,7 +176,7 @@ export function PaginaDetalleZona() {
                 {!en_proceso && <Save size={20} aria-hidden="true" />} Guardar zona
               </BotonEnProceso>
             )}
-            {puede('editar_registros_operativos') && (
+            {puede('gestionar_zonas') && (
               <Link to={`/zonas/${datos.id}/editar`} className="boton">
                 <Pencil size={18} aria-hidden="true" /> Editar datos
               </Link>

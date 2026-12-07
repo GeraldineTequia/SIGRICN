@@ -17,6 +17,7 @@ import {
 let entorno: EntornoPrueba;
 let usuario: ClientePrueba;
 let funcionario: ClientePrueba;
+let administrador: ClientePrueba;
 let emergencia_id = '';
 let zona_id = '';
 let recurso_id = '';
@@ -27,8 +28,9 @@ beforeAll(async () => {
   entorno = await preparar_entorno();
   usuario = (await cliente_con_rol(entorno.aplicacion, 'usuario')).cliente;
   funcionario = (await cliente_con_rol(entorno.aplicacion, 'funcionario')).cliente;
-  emergencia_id = (await funcionario.post('/api/emergencias', datos_emergencia())).body.datos.id;
-  zona_id = (await funcionario.post('/api/zonas', datos_zona(emergencia_id))).body.datos.id;
+  administrador = (await cliente_con_rol(entorno.aplicacion, 'administrador')).cliente;
+  emergencia_id = (await administrador.post('/api/emergencias', datos_emergencia())).body.datos.id;
+  zona_id = (await administrador.post('/api/zonas', datos_zona(emergencia_id))).body.datos.id;
 });
 afterAll(cerrar_entorno);
 
@@ -182,7 +184,7 @@ describe('RF19 · Fondos: saldos, compromisos, gastos y concurrencia', () => {
   it('rechaza gastos superiores al saldo y conserva el historial (no se elimina el fondo)', async () => {
     const respuesta = await funcionario.post(`/api/fondos/${fondo_id}/movimientos`, { tipo: 'gasto', monto: 2100, concepto: 'Exceso', clave_idempotencia: nueva_clave() });
     expect(respuesta.status).toBe(409);
-    expect(respuesta.body.mensaje).toMatch(/supera el saldo disponible/);
+    expect(respuesta.body.mensaje).toMatch(/Presupuesto insuficiente: el monto supera el saldo disponible/);
     expect((await funcionario.delete(`/api/fondos/${fondo_id}`)).status).toBe(409);
     const documento = await ModeloFondo.findOne({}).lean<Record<string, number>>();
     expect(documento!.montoAsignado - documento!.montoComprometido - documento!.montoGastado).toBe(documento!.montoDisponible);
@@ -192,7 +194,7 @@ describe('RF19 · Fondos: saldos, compromisos, gastos y concurrencia', () => {
 describe('RF22, RF23 · Alertas persistentes y notificaciones', () => {
   it('genera alertas persistentes y un usuario desconectado las recibe al iniciar sesión', async () => {
     const cuenta = await crear_cuenta('usuario');
-    await funcionario.post('/api/emergencias', datos_emergencia({ titulo: 'Emergencia crítica nueva', nivel_emergencia: 'critico' }));
+    await administrador.post('/api/emergencias', datos_emergencia({ titulo: 'Emergencia crítica nueva', nivel_emergencia: 'critico' }));
     const tarde = new ClientePrueba(entorno.aplicacion);
     await tarde.iniciar_sesion(cuenta.correo, CONTRASENA_PRUEBA);
     const alertas = await tarde.get('/api/alertas');
@@ -217,7 +219,7 @@ describe('RF22, RF23 · Alertas persistentes y notificaciones', () => {
   });
 
   it('la verificación periódica alerta zonas prioritarias sin atención por más de 24 h (sin duplicar)', async () => {
-    const creada = await funcionario.post('/api/zonas', datos_zona(emergencia_id, { direccion: 'Calle antigua 1', prioridad: 'critica' }));
+    const creada = await administrador.post('/api/zonas', datos_zona(emergencia_id, { direccion: 'Calle antigua 1', prioridad: 'critica' }));
     // Mongoose protege createdAt (inmutable): se "envejece" la zona directamente en la colección.
     await ModeloZona.collection.updateOne({ _id: new mongoose.Types.ObjectId(String(creada.body.datos.id)) }, { $set: { createdAt: new Date(Date.now() - 25 * 3_600_000) } });
     // Una zona heredada sin estadoAtencion también cuenta como sin atender.
@@ -256,7 +258,7 @@ describe('RF22, RF23 · Alertas persistentes y notificaciones', () => {
             if (acumulado.includes('event: conectado') && !acumulado.includes('creando')) {
               acumulado += 'creando';
               // Supertest sólo envía la solicitud al invocar then().
-              funcionario.post('/api/emergencias', datos_emergencia({ titulo: 'Evento en tiempo real' })).then(() => undefined);
+              administrador.post('/api/emergencias', datos_emergencia({ titulo: 'Evento en tiempo real' })).then(() => undefined);
             }
             if (acumulado.includes('event: datos_actualizados')) {
               resolver(Date.now() - inicio);
@@ -276,7 +278,7 @@ describe('RF22, RF23 · Alertas persistentes y notificaciones', () => {
 
 describe('RF24 · Reportes PDF', () => {
   it('genera un PDF real con filtros', async () => {
-    const respuesta = await usuario
+    const respuesta = await funcionario
       .get(`/api/reportes-pdf?categorias=emergencias,zonas,recursos,donaciones,fondos&catastrofe_id=${emergencia_id}`)
       .buffer(true)
       .parse((respuesta_http, terminar) => {
@@ -290,7 +292,7 @@ describe('RF24 · Reportes PDF', () => {
     expect(Number(respuesta.headers['x-total-filas'])).toBeGreaterThan(0);
   });
 
-  it('respeta permisos: el rol usuario no recibe la columna de donantes', async () => {
+  it('respeta permisos: el usuario común no genera reportes (EP-14) y el funcionario sí recibe la columna de donantes', async () => {
     const documentos: string[] = [];
     const generador_original = (entorno.contenedor.reportes_pdf as unknown as { _generador: { generar: (documento: unknown) => Promise<Buffer> } })._generador;
     const generar = generador_original.generar.bind(generador_original);
@@ -298,14 +300,14 @@ describe('RF24 · Reportes PDF', () => {
       documentos.push(JSON.stringify(documento));
       return generar(documento);
     };
-    await usuario.get('/api/reportes-pdf?categorias=donaciones');
+    expect((await usuario.get('/api/reportes-pdf?categorias=donaciones')).status).toBe(403);
     await funcionario.get('/api/reportes-pdf?categorias=donaciones');
     generador_original.generar = generar;
-    expect(documentos[0]).not.toContain('Donante');
-    expect(documentos[1]).toContain('Donante');
+    expect(documentos).toHaveLength(1);
+    expect(documentos[0]).toContain('Donante');
   });
 
   it('exige al menos una categoría', async () => {
-    expect((await usuario.get('/api/reportes-pdf?categorias=')).status).toBe(400);
+    expect((await funcionario.get('/api/reportes-pdf?categorias=')).status).toBe(400);
   });
 });

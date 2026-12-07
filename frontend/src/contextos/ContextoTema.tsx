@@ -6,9 +6,6 @@ type Tema = 'claro' | 'oscuro';
 interface ValorTema {
   tema: Tema;
   alternar_tema: () => void;
-  establecer_tema: (tema: Tema) => void;
-  movimiento_reducido: boolean;
-  establecer_movimiento_reducido: (activo: boolean) => void;
 }
 
 const ContextoTema = createContext<ValorTema | null>(null);
@@ -19,27 +16,20 @@ function tema_inicial(): Tema {
   return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'oscuro' : 'claro';
 }
 
-/** Modo claro/oscuro (RNF13) y preferencia de movimiento reducido, guardados en el navegador. */
+/**
+ * Modo claro/oscuro (RNF13) guardado en el navegador.
+ * Las pantallas públicas (inicio de sesión, registro, recuperación) siempre se ven en modo claro.
+ */
 export function ProveedorTema({ children }: { children: ReactNode }) {
   const [tema, establecer_tema_estado] = useState<Tema>(tema_inicial);
-  const [movimiento_reducido, establecer_movimiento] = useState<boolean>(() => leer_preferencia('movimiento_reducido', false));
 
+  // Sólo se guarda la preferencia: el tema lo aplica useAplicarTema() en las pantallas con sesión.
   useEffect(() => {
-    document.documentElement.dataset.tema = tema;
     guardar_preferencia('tema', tema);
   }, [tema]);
 
-  useEffect(() => {
-    if (movimiento_reducido) document.documentElement.dataset.movimiento = 'reducido';
-    else delete document.documentElement.dataset.movimiento;
-    guardar_preferencia('movimiento_reducido', movimiento_reducido);
-  }, [movimiento_reducido]);
-
   const alternar_tema = useCallback(() => establecer_tema_estado((actual) => (actual === 'claro' ? 'oscuro' : 'claro')), []);
-  const valor = useMemo(
-    () => ({ tema, alternar_tema, establecer_tema: establecer_tema_estado, movimiento_reducido, establecer_movimiento_reducido: establecer_movimiento }),
-    [tema, alternar_tema, movimiento_reducido],
-  );
+  const valor = useMemo(() => ({ tema, alternar_tema }), [tema, alternar_tema]);
   return <ContextoTema.Provider value={valor}>{children}</ContextoTema.Provider>;
 }
 
@@ -47,4 +37,18 @@ export function useTema(): ValorTema {
   const valor = useContext(ContextoTema);
   if (!valor) throw new Error('useTema debe usarse dentro de ProveedorTema');
   return valor;
+}
+
+/**
+ * Aplica el tema preferido mientras el componente que lo llama está montado (el diseño privado).
+ * Al desmontarse (cerrar sesión, ir a una pantalla pública) la página vuelve al modo claro.
+ */
+export function useAplicarTema(): void {
+  const { tema } = useTema();
+  useEffect(() => {
+    document.documentElement.dataset.tema = tema;
+    return () => {
+      delete document.documentElement.dataset.tema;
+    };
+  }, [tema]);
 }

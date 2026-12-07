@@ -23,7 +23,7 @@ export interface OpcionCampo {
 
 /**
  * Opciones fijas (valores del dominio) o una función que las calcula al renderizar
- * (catálogos administrables cargados desde la base de datos).
+ * (catálogos de la base de datos cargados desde la base de datos).
  */
 export type FuenteOpciones = readonly OpcionCampo[] | (() => readonly OpcionCampo[]);
 
@@ -45,6 +45,8 @@ export interface DefinicionCampo {
   nombre: string;
   etiqueta: string;
   tipo: TipoControl;
+  /** Valor del atributo autocomplete; por defecto se deduce del tipo. */
+  autocompletar?: string;
   requerido?: boolean;
   opciones?: FuenteOpciones;
   referencia?: ReferenciaCampo;

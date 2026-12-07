@@ -1,6 +1,6 @@
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
 import type { ContextoSolicitud } from '../../aplicacion/dto/contexto';
-import type { ServicioAutenticacion } from '../../aplicacion/servicios/ServicioAutenticacion';
+import type { ServicioAutenticacion } from '../../aplicacion/servicios/cuentas/ServicioAutenticacion';
 import { ErrorAplicacion, ErrorSinPermiso } from '../../dominio/errores';
 import { tiene_permiso, type Permiso } from '../../dominio/reglas/permisos';
 

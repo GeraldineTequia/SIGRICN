@@ -1,5 +1,5 @@
 import { Router, type RequestHandler } from 'express';
-import type { ServicioEntidad } from '../../aplicacion/servicios/ServicioEntidad';
+import type { ServicioEntidad } from '../../aplicacion/servicios/comun/ServicioEntidad';
 import { obtener_contexto, requerir_permiso } from '../middlewares/autenticacion';
 import { asincrono, leer_identificador, leer_parametros, responder, responder_listado } from './utilidades_http';
 

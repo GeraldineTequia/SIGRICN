@@ -133,6 +133,9 @@ export const MAPEO_DONACION: DefinicionMapeo = {
     fecha: 'fecha',
     estado: 'estado',
     registrado_por: 'registradoPor',
+    origen: 'origen',
+    referencia_pago: 'referenciaPago',
+    fecha_respuesta_pago: 'fechaRespuestaPago',
   },
   referencias: ['usuario_id', 'catastrofe_id', 'centro_donacion_id', 'registrado_por'],
   fechas: ['fecha'],
@@ -348,12 +351,6 @@ export const MAPEO_AUDITORIA: DefinicionMapeo = {
   },
   referencias: ['entidad_id', 'usuario_id'],
   fechas: ['fecha'],
-};
-
-export const MAPEO_TOKEN_RECUPERACION: DefinicionMapeo = {
-  campos: { usuario_id: 'usuarioId', token_hash: 'tokenHash', vence_en: 'venceEn', usado_en: 'usadoEn' },
-  referencias: ['usuario_id'],
-  fechas: ['vence_en', 'usado_en'],
 };
 
 export const MAPEO_CATALOGO: DefinicionMapeo = {

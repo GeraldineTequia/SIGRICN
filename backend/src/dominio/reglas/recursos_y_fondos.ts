@@ -44,6 +44,8 @@ export function calcular_saldo_fondo(monto_asignado: number, monto_comprometido:
 
 /** Transiciones de estado de donaciones: registro administrativo, nunca confirmación automática. */
 export const TRANSICIONES_DONACION: Record<string, readonly string[]> = {
+  // Sólo la respuesta de la pasarela de pagos saca una donación de "pendiente" (no hay cambio manual).
+  pendiente: [],
   registrada: ['en_verificacion', 'anulada'],
   en_verificacion: ['confirmada', 'rechazada', 'anulada'],
   confirmada: ['anulada'],

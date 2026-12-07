@@ -22,6 +22,12 @@ function ListadoZonas() {
       entidades={['zonas']}
       texto_busqueda="Buscar dirección, barrio o municipio…"
       ruta_nuevo="/zonas/nueva"
+      permiso_escritura="gestionar_zonas"
+      texto_vacio={(filtros) => {
+        if (filtros.estado_atencion) return 'No hay zonas en este estado';
+        const hay_filtros = Object.entries(filtros).some(([clave, valor]) => valor && !['pagina', 'orden', 'pestana'].includes(clave));
+        return hay_filtros ? 'No encontramos resultados' : 'No hay zonas registradas';
+      }}
       texto_boton_nuevo="Registrar zona"
       ruta_detalle={(fila) => `/zonas/${fila.id}`}
       ruta_edicion={(fila) => `/zonas/${fila.id}/editar`}

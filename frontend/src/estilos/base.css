@@ -111,10 +111,3 @@ svg {
     scroll-behavior: auto !important;
   }
 }
-
-:root[data-movimiento='reducido'] *,
-:root[data-movimiento='reducido'] *::before,
-:root[data-movimiento='reducido'] *::after {
-  animation-duration: 0.01ms !important;
-  transition-duration: 0.01ms !important;
-}
