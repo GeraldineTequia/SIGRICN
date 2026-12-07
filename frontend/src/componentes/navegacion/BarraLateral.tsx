@@ -30,7 +30,7 @@ export function BarraLateral({ colapsada, al_colapsar, al_navegar }: { colapsada
 
   const alternar_grupo = (clave: string) => {
     establecer_grupos((actuales) => {
-      const nuevos = { ...actuales, [clave]: actuales[clave] === false };
+      const nuevos = { ...actuales, [clave]: !actuales[clave] };
       guardar_preferencia('grupos_menu', nuevos);
       return nuevos;
     });
@@ -55,7 +55,7 @@ export function BarraLateral({ colapsada, al_colapsar, al_navegar }: { colapsada
         {GRUPOS_MENU.map((grupo) => {
           const elementos = grupo.elementos.filter((elemento) => !elemento.permiso || puede(elemento.permiso));
           if (elementos.length === 0) return null;
-          const abierto = grupos_abiertos[grupo.clave] !== false;
+          const abierto = grupos_abiertos[grupo.clave] === true;
           const activo = elementos.some((elemento) => ruta_activa(elemento.ruta, ubicacion.pathname));
           const IconoGrupo = grupo.icono;
           return (

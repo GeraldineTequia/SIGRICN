@@ -272,4 +272,15 @@ export class RepositorioEstadisticas implements IRepositorioEstadisticas {
     }
     return { anio, meses: MESES, series: [...por_tipo.entries()].map(([tipo, valores]) => ({ tipo, valores })) };
   }
+
+  async obtener_anios_con_emergencias(filtro: FiltroTablero): Promise<number[]> {
+    const resultados = await ModeloEmergencia.aggregate<{ _id: number | null }>([
+      { $match: this._filtro_emergencias({ ...filtro, desde: undefined, hasta: undefined }) },
+      { $addFields: { fecha_calculada: comoFecha('fechaInicio') } },
+      { $match: { fecha_calculada: { $ne: null } } },
+      { $group: { _id: { $year: '$fecha_calculada' } } },
+      { $sort: { _id: -1 } },
+    ]);
+    return resultados.map((resultado) => resultado._id).filter((anio): anio is number => typeof anio === 'number');
+  }
 }

@@ -30,8 +30,19 @@ export interface ReglaCampo {
   max_longitud?: number;
   minimo?: number;
   maximo?: number;
-  valores?: readonly string[];
+  /** Mensaje que reemplaza al genérico cuando el número queda fuera de [minimo, maximo]. */
+  mensaje_rango?: string;
+  /**
+   * Valores permitidos. Puede ser una función: los catálogos de la base de datos se leen de la base de datos
+   * y la función devuelve los vigentes en el momento de validar.
+   */
+  valores?: readonly string[] | (() => readonly string[]);
   max_elementos?: number;
+}
+
+/** Valores permitidos de una regla, resolviendo los que dependen de catálogos de la base. */
+export function valores_permitidos(regla: ReglaCampo): readonly string[] {
+  return typeof regla.valores === 'function' ? regla.valores() : (regla.valores ?? []);
 }
 
 export type EsquemaValidacion = Record<string, ReglaCampo>;
@@ -97,9 +108,9 @@ function validar_valor(valor: unknown, regla: ReglaCampo): { valor?: unknown; er
       if (!Number.isFinite(numero)) return { error: `${etiqueta} debe ser un número válido.` };
       if (regla.tipo === 'entero' && !Number.isInteger(numero)) return { error: `${etiqueta} debe ser un número entero.` };
       if (regla.minimo !== undefined && numero < regla.minimo)
-        return { error: `${etiqueta} debe ser mayor o igual a ${regla.minimo}.` };
+        return { error: regla.mensaje_rango ?? `${etiqueta} debe ser mayor o igual a ${regla.minimo}.` };
       if (regla.maximo !== undefined && numero > regla.maximo)
-        return { error: `${etiqueta} debe ser menor o igual a ${regla.maximo}.` };
+        return { error: regla.mensaje_rango ?? `${etiqueta} debe ser menor o igual a ${regla.maximo}.` };
       return { valor: numero };
     }
     case 'fecha': {
@@ -111,7 +122,7 @@ function validar_valor(valor: unknown, regla: ReglaCampo): { valor?: unknown; er
       return { valor: fecha.toISOString() };
     }
     case 'enumeracion': {
-      if (typeof valor !== 'string' || !(regla.valores ?? []).includes(valor))
+      if (typeof valor !== 'string' || !valores_permitidos(regla).includes(valor))
         return { error: `${etiqueta} tiene un valor no permitido.` };
       return { valor };
     }
@@ -121,10 +132,11 @@ function validar_valor(valor: unknown, regla: ReglaCampo): { valor?: unknown; er
       const maximo_elementos = regla.max_elementos ?? 30;
       if (valor.length > maximo_elementos) return { error: `${etiqueta} admite como máximo ${maximo_elementos} elementos.` };
       const elementos: string[] = [];
+      const permitidos = regla.tipo === 'lista_enumeracion' ? valores_permitidos(regla) : [];
       for (const elemento of valor) {
         if (typeof elemento !== 'string' || elemento.trim() === '') return { error: `${etiqueta} contiene un elemento inválido.` };
         const texto = elemento.trim();
-        if (regla.tipo === 'lista_enumeracion' && !(regla.valores ?? []).includes(texto))
+        if (regla.tipo === 'lista_enumeracion' && !permitidos.includes(texto))
           return { error: `${etiqueta} contiene un valor no permitido: ${texto}.` };
         if (texto.length > (regla.max_longitud ?? 100)) return { error: `${etiqueta} contiene un elemento demasiado largo.` };
         if (!elementos.includes(texto)) elementos.push(texto);

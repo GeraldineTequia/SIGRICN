@@ -44,7 +44,6 @@
   --color_sobre_advertencia: #2E2A1E;
   --color_peligro_texto: #A8001B;
   --color_peligro_hover: #B5021F;
-  --color_exito_texto: #1F5F6D;
   --color_superficie_alterna: #F7F8F8;
   --color_campo: #F5F6F6;
   --color_foco: #287687;
@@ -88,7 +87,6 @@
   --color_primario_texto: #8FD3E0;
   --color_advertencia_texto: #F5C842;
   --color_peligro_texto: #FF8A9B;
-  --color_exito_texto: #8FD3E0;
   --color_foco: #5CB3C5;
   --color_lateral: #10161A;
   color-scheme: dark;

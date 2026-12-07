@@ -1,13 +1,12 @@
 import type { GrupoEdad } from './catalogos';
 
 /**
- * Rangos de edad SIN solapamientos. Son una decisión del proyecto SGRICN para la atención
- * humanitaria (no una norma oficial):
- *   niño o niña: 0 a 11 años · adolescente: 12 a 17 · adulto: 18 a 59 · adulto mayor: 60 o más.
+ * Rangos de edad SIN solapamientos definidos en EP-07 de las historias de usuario:
+ *   niño o niña: 0 a 12 años · adolescente: 13 a 17 · adulto: 18 a 59 · adulto mayor: 60 o más.
  */
 export const RANGOS_EDAD: ReadonlyArray<{ grupo: Exclude<GrupoEdad, 'pendiente'>; minimo: number; maximo: number }> = [
-  { grupo: 'nino', minimo: 0, maximo: 11 },
-  { grupo: 'adolescente', minimo: 12, maximo: 17 },
+  { grupo: 'nino', minimo: 0, maximo: 12 },
+  { grupo: 'adolescente', minimo: 13, maximo: 17 },
   { grupo: 'adulto', minimo: 18, maximo: 59 },
   { grupo: 'adulto_mayor', minimo: 60, maximo: 130 },
 ];
@@ -37,6 +36,7 @@ export function clasificar_grupo_edad(edad: number | null | undefined, fecha_nac
 export interface EstadisticaPoblacion {
   personas_afectadas: number;
   ninos?: number | null;
+  adolescentes?: number | null;
   adultos?: number | null;
   adultos_mayores?: number | null;
   [campo: string]: unknown;
@@ -61,7 +61,7 @@ export const CATEGORIAS_SOLAPABLES = [
 export function validar_estadistica_poblacion(datos: EstadisticaPoblacion): Record<string, string> {
   const errores: Record<string, string> = {};
   const total = datos.personas_afectadas;
-  const suma_grupos = ['ninos', 'adultos', 'adultos_mayores']
+  const suma_grupos = ['ninos', 'adolescentes', 'adultos', 'adultos_mayores']
     .map((campo) => datos[campo])
     .reduce<number>((suma, valor) => suma + (typeof valor === 'number' ? valor : 0), 0);
   if (suma_grupos > total) {

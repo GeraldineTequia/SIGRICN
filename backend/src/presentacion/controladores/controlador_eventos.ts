@@ -1,5 +1,5 @@
 import type { Request, RequestHandler, Response } from 'express';
-import type { ServicioAutenticacion } from '../../aplicacion/servicios/ServicioAutenticacion';
+import type { ServicioAutenticacion } from '../../aplicacion/servicios/cuentas/ServicioAutenticacion';
 import type { EventoSistema, IPublicadorEventos } from '../../dominio/contratos/servicios_externos';
 
 const INTERVALO_LATIDO_MS = 20_000;

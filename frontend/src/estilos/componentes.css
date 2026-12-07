@@ -1283,20 +1283,6 @@ textarea.control {
   }
 }
 
-.esqueleto {
-  height: 14px;
-  border-radius: 6px;
-  background: linear-gradient(90deg, var(--color_superficie_alterna), var(--color_borde), var(--color_superficie_alterna));
-  background-size: 200% 100%;
-  animation: brillo 1.2s ease-in-out infinite;
-}
-
-@keyframes brillo {
-  to {
-    background-position: -200% 0;
-  }
-}
-
 /* ------------------------------ Avisos flotantes ------------------------------ */
 /* Adaptación en React de "Alertas y notificaciones" (codepen.io/codysechelski/pen/dYVwjb), sin jQuery. */
 .pila_avisos {

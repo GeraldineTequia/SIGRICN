@@ -7,19 +7,28 @@ Aplicación web que centraliza la información de emergencias y desastres  natur
 
 ## Tabla de contenidos
 
-1. [Descripción](#descripción)
-2. [Mockups](#mockups)
-3. [Características principales](#características-principales)
-4. [Módulos](#módulos)
-5. [Tecnologías y versiones](#tecnologías-y-versiones)
-6. [Arquitectura](#arquitectura)
-7. [Patrones de diseño](#patrones-de-diseño)
-8. [Diagrama de secuencia](#diagrama-de-secuencia)
-9. [Estructura de carpetas](#estructura-de-carpetas)
-10. [Requisitos previos](#requisitos-previos)
-11. [Instalación y ejecución](#instalación-y-ejecución)
-12. [Recursos útiles](#recursos-útiles)
-13. [Autores](#autores)
+- [Descripción](#descripción)
+- [Tabla de contenidos](#tabla-de-contenidos)
+- [Mockups](#mockups)
+- [Características principales](#características-principales)
+- [Módulos](#módulos)
+- [Tecnologías y versiones](#tecnologías-y-versiones)
+  - [Frontend](#frontend)
+  - [Mapa](#mapa)
+  - [Backend](#backend)
+  - [Base de datos](#base-de-datos)
+- [Arquitectura](#arquitectura)
+- [Diagrama de Arquitectura](#diagrama-de-arquitectura)
+- [Diagrama de Secuencias](#diagrama-de-secuencias)
+- [Patrones de diseño](#patrones-de-diseño)
+  - [Service Layer](#service-layer)
+  - [Strategy](#strategy)
+  - [State](#state)
+- [Estructura de carpetas](#estructura-de-carpetas)
+- [Requisitos previos](#requisitos-previos)
+- [Instalación y ejecución](#instalación-y-ejecución)
+- [Recursos útiles](#recursos-útiles)
+- [Autores](#autores)
 
 ## Mockups
 
@@ -221,28 +230,38 @@ stateDiagram-v2
 
 ```
 SGRICN/
-├── src/                    # Backend (Node.js + Express + TypeScript)
-│   ├── controllers/        # Capa de presentación: manejo de peticiones HTTP
-│   ├── routes/             # Definición de rutas de la API (/api)
-│   ├── services/           # Capa de aplicación: lógica de negocio (Service Layer)
-│   ├── domain/             # Reglas de negocio, estrategias y estados
-│   │   ├── strategies/     # Patrón Strategy por tipo de emergencia
-│   │   └── states/         # Patrón State del ciclo de vida de la emergencia
-│   ├── models/             # Esquemas de Mongoose
-│   ├── middlewares/        # Autenticación, roles, seguridad y manejo de errores
-│   ├── config/             # Configuración de base de datos, sesiones y correo
-│   └── server.ts           # Punto de entrada del backend
-├── frontend/               # Frontend (React + TypeScript + Vite)
+├── backend/                       # Node.js + Express + TypeScript
 │   ├── src/
-│   │   ├── components/     # Componentes reutilizables
-│   │   ├── pages/          # Vistas de cada módulo
-│   │   ├── services/       # Consumo de la API
-│   │   ├── styles/         # CSS propio con variables
-│   │   └── main.tsx        # Punto de entrada del frontend
-│   ├── package.json
-│   └── vite.config.ts
-├── package.json
-├── tsconfig.json
+│   │   ├── dominio/               # Reglas puras (compartidas con el frontend)
+│   │   │   ├── contratos/         # Interfaces que implementa la infraestructura
+│   │   │   ├── estrategias/       # Patrón Strategy por tipo de emergencia
+│   │   │   ├── estados/           # Patrón State: emergencias y atención de zonas
+│   │   │   ├── reglas/            # Catálogos, permisos, población, prioridad, saldos
+│   │   │   └── validacion/        # Esquemas y validador
+│   │   ├── aplicacion/
+│   │   │   ├── puertos/           # Interfaces entre módulos (inversión de dependencias)
+│   │   │   ├── dto/
+│   │   │   └── servicios/         # Casos de uso por módulo: comun, cuentas, emergencias,
+│   │   │                          #   poblacion, recursos, donaciones, consultas, sistema
+│   │   ├── infraestructura/       # MongoDB (modelos, repositorios, mapeadores), correo,
+│   │   │                          #   geocodificación, PDF, cifrado, sesiones, eventos
+│   │   ├── presentacion/
+│   │   │   ├── controladores/     # HTTP ⇄ servicios
+│   │   │   ├── middlewares/       # Sesión, permisos, CSRF, límites, errores
+│   │   │   └── rutas/modulos/     # Rutas de la API por módulo
+│   │   ├── composicion/           # Contenedor de dependencias (raíz de composición)
+│   │   └── servidor.ts            # Punto de entrada
+│   ├── pruebas/                   # Pruebas de integración (Vitest + MongoDB)
+│   └── scripts/                   # Siembra e importación de datos
+├── frontend/                      # React + TypeScript + Vite
+│   └── src/
+│       ├── componentes/           # Componentes reutilizables (formularios, tablas, mapas…)
+│       ├── paginas/               # Vistas por módulo
+│       ├── servicios/             # Consumo de la API
+│       ├── contextos/  hooks/     # Estado compartido y lógica reutilizable
+│       ├── estilos/               # CSS propio con variables
+│       └── main.tsx               # Punto de entrada
+├── docs/                          # API y arquitectura (patrones y SOLID en docs/arquitectura.md)
 └── README.md
 ```
 
@@ -276,6 +295,9 @@ http://localhost:5173
 ```
 
 Vite redirige las peticiones a `/api` hacia el backend, que se ejecuta en el puerto `5000`.
+
+Al iniciar, el backend siembra en MongoDB los catálogos, la configuración del sistema y los artículos de ayuda **sólo si
+están vacíos**, y los carga desde la base. Los catálogos de negocio son fijos (no hay pantalla para editarlos). Para preparar una base nueva sin arrancar la API: `cd backend && npm run sembrar-datos`.
 
 ## Recursos útiles
 

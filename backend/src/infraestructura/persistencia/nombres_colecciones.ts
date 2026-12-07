@@ -30,4 +30,7 @@ export const COLECCIONES_NUEVAS = {
   auditoria: 'Auditoria',
   tokens_recuperacion: 'Tokens_recuperacion',
   sesiones: 'Sesiones',
+  catalogos: 'Catalogos',
+  configuracion_sistema: 'Configuracion_sistema',
+  articulos_ayuda: 'Articulos_ayuda',
 } as const;

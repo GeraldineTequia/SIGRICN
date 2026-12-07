@@ -40,4 +40,6 @@ export interface SerieMensual {
 export interface IRepositorioEstadisticas {
   obtener_indicadores(filtro: FiltroTablero): Promise<IndicadoresTablero>;
   obtener_serie_mensual(anio: number, filtro: FiltroTablero): Promise<SerieMensual>;
+  /** Años (descendentes) en los que hay emergencias registradas con los filtros indicados. */
+  obtener_anios_con_emergencias(filtro: FiltroTablero): Promise<number[]>;
 }

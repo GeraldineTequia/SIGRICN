@@ -22,6 +22,12 @@ function ListadoZonas() {
       entidades={['zonas']}
       texto_busqueda="Buscar dirección, barrio o municipio…"
       ruta_nuevo="/zonas/nueva"
+      permiso_escritura="gestionar_zonas"
+      texto_vacio={(filtros) => {
+        if (filtros.estado_atencion) return 'No hay zonas en este estado';
+        const hay_filtros = Object.entries(filtros).some(([clave, valor]) => valor && !['pagina', 'orden', 'pestana'].includes(clave));
+        return hay_filtros ? 'No encontramos resultados' : 'No hay zonas registradas';
+      }}
       texto_boton_nuevo="Registrar zona"
       ruta_detalle={(fila) => `/zonas/${fila.id}`}
       ruta_edicion={(fila) => `/zonas/${fila.id}/editar`}
@@ -98,7 +104,7 @@ function ListadoPoblacion() {
             titulo: 'Grupos de edad',
             render: (fila) => {
               const total = Number(fila.personas_afectadas ?? 0);
-              const clasificadas = ['ninos', 'adultos', 'adultos_mayores'].reduce((suma, campo) => suma + Number(fila[campo] ?? 0), 0);
+              const clasificadas = ['ninos', 'adolescentes', 'adultos', 'adultos_mayores'].reduce((suma, campo) => suma + Number(fila[campo] ?? 0), 0);
               return <BarraProgreso etiqueta="Clasificadas" valor={clasificadas} maximo={total || 1} tono={clasificadas < total ? 'advertencia' : undefined} texto_valor={`${formatear_numero(clasificadas)} de ${formatear_numero(total)}`} />;
             },
           },

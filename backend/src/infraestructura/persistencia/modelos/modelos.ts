@@ -94,6 +94,7 @@ export const ModeloPoblacion = crear_modelo('PoblacionAfectada', HEREDADAS.pobla
   personasAfectadas: Number,
   familiasAfectadas: Number,
   ninos: Number,
+  adolescentes: Number,
   adultos: Number,
   adultosMayores: Number,
   personasDiscapacidad: Number,
@@ -152,6 +153,10 @@ export const ModeloDonacion = crear_modelo('Donacion', HEREDADAS.donaciones, {
   donanteNombre: String,
   descripcion: String,
   registradoPor: Mixto,
+  // EP-11: donación ciudadana en línea
+  origen: String,
+  referenciaPago: String,
+  fechaRespuestaPago: Mixto,
 });
 
 /* -------------------------------- Nuevas -------------------------------- */
@@ -195,6 +200,7 @@ export const ModeloRecurso = crear_modelo('Recurso', NUEVAS.recursos, {
   organizacionResponsable: String,
   estado: String,
   catastrofeId: Mixto,
+  centroAcopioId: Mixto,
 });
 
 export const ModeloMovimientoRecurso = crear_modelo('MovimientoRecurso', NUEVAS.movimientos_recursos, {
@@ -218,6 +224,7 @@ export const ModeloAsignacion = crear_modelo('AsignacionRecurso', NUEVAS.asignac
   cantidadPendiente: Number,
   catastrofeId: Mixto,
   zonaId: Mixto,
+  necesidadId: Mixto,
   responsable: String,
   fecha: Date,
   observaciones: String,
@@ -251,6 +258,8 @@ export const ModeloFondo = crear_modelo('Fondo', NUEVAS.fondos, {
   montoDisponible: Number,
   estado: String,
   registradoPor: Mixto,
+  // HU-048: fondo que recibe automáticamente las donaciones confirmadas (uno por emergencia).
+  fondoDonaciones: Boolean,
 });
 
 export const ModeloMovimientoFondo = crear_modelo('MovimientoFondo', NUEVAS.movimientos_fondos, {
@@ -263,6 +272,8 @@ export const ModeloMovimientoFondo = crear_modelo('MovimientoFondo', NUEVAS.movi
   claveIdempotencia: String,
   responsableId: Mixto,
   fecha: Date,
+  sentido: String,
+  donacionId: Mixto,
 });
 
 export const ModeloReporteCiudadano = crear_modelo('ReporteCiudadano', NUEVAS.reportes_ciudadanos, {
@@ -329,6 +340,41 @@ export const ModeloTokenRecuperacion = crear_modelo('TokenRecuperacion', NUEVAS.
   tokenHash: String,
   venceEn: Date,
   usadoEn: Date,
+  intentosFallidos: Number,
+});
+
+/* --------------------- Catálogos, configuración y ayuda --------------------- */
+
+export const ModeloCatalogo = crear_modelo('Catalogo', NUEVAS.catalogos, {
+  tipo: String,
+  valor: String,
+  etiqueta: String,
+  activo: Boolean,
+  orden: Number,
+  icono: String,
+  protegido: Boolean,
+});
+
+/** Un único documento (clave "general") con la configuración del sistema que mantiene el administrador. */
+export const ModeloConfiguracionSistema = crear_modelo('ConfiguracionSistema', NUEVAS.configuracion_sistema, {
+  clave: String,
+  institucion: String,
+  descripcionEquipo: String,
+  integrantesEquipo: [String],
+  tecnologias: String,
+  arquitectura: String,
+  idioma: String,
+  zonaHoraria: String,
+  porcentajeAfectacionAgravante: Number,
+  personasAfectadasAgravante: Number,
+  horasLimiteSinAtencion: Number,
+});
+
+export const ModeloArticuloAyuda = crear_modelo('ArticuloAyuda', NUEVAS.articulos_ayuda, {
+  titulo: String,
+  contenido: String,
+  orden: Number,
+  activo: Boolean,
 });
 
 /** Índices de colecciones NUEVAS (no afectan datos heredados). Garantizan idempotencia y unicidad. */
@@ -336,6 +382,8 @@ export async function crear_indices_colecciones_nuevas(): Promise<void> {
   await ModeloMovimientoRecurso.collection.createIndex({ claveIdempotencia: 1 }, { unique: true, sparse: true });
   await ModeloAsignacion.collection.createIndex({ claveIdempotencia: 1 }, { unique: true, sparse: true });
   await ModeloMovimientoFondo.collection.createIndex({ claveIdempotencia: 1 }, { unique: true, sparse: true });
+  // HU-048: un único fondo de donaciones por emergencia, aunque se confirmen dos donaciones a la vez.
+  await ModeloFondo.collection.createIndex({ catastrofeId: 1 }, { unique: true, partialFilterExpression: { fondoDonaciones: true }, name: 'fondo_donaciones_unico' });
   await ModeloAlerta.collection.createIndex({ claveDeduplicacion: 1 }, { unique: true, sparse: true });
   await ModeloAlerta.collection.createIndex({ fecha: -1 });
   await ModeloLecturaAlerta.collection.createIndex({ alertaId: 1, usuarioId: 1 }, { unique: true });
@@ -344,4 +392,7 @@ export async function crear_indices_colecciones_nuevas(): Promise<void> {
   await ModeloTokenRecuperacion.collection.createIndex({ venceEn: 1 }, { expireAfterSeconds: 86_400 });
   await ModeloHistorialEstado.collection.createIndex({ entidad: 1, entidadId: 1, fecha: -1 });
   await ModeloAuditoria.collection.createIndex({ fecha: -1 });
+  await ModeloCatalogo.collection.createIndex({ tipo: 1, valor: 1 }, { unique: true });
+  await ModeloConfiguracionSistema.collection.createIndex({ clave: 1 }, { unique: true });
+  await ModeloArticuloAyuda.collection.createIndex({ orden: 1 });
 }

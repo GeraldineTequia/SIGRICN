@@ -1,25 +1,4 @@
-import {
-  AlertTriangle,
-  Bell,
-  BookOpen,
-  ClipboardList,
-  DollarSign,
-  FileText,
-  Flame,
-  Gauge,
-  HandHeart,
-  LayoutGrid,
-  Map,
-  PieChart,
-  Settings,
-  Shield,
-  ShieldCheck,
-  User,
-  UserCog,
-  Users,
-  UsersRound,
-  type LucideIcon,
-} from 'lucide-react';
+import { AlertTriangle, Bell, BookOpen, Boxes, ClipboardList, DollarSign, FileText, Flame, Gauge, HandHeart, LayoutGrid, Map, PieChart, Shield, ShieldCheck, UserCog, Users, UsersRound, Wallet, type LucideIcon } from 'lucide-react';
 import type { Permiso } from '@dominio/reglas/permisos';
 
 export interface ElementoMenu {
@@ -64,7 +43,10 @@ export const GRUPOS_MENU: GrupoMenu[] = [
     titulo: 'Recursos y logística',
     icono: DollarSign,
     elementos: [
-      { ruta: '/fondos', texto: 'Donaciones', icono: DollarSign },
+      { ruta: '/inventario', texto: 'Inventario y asignaciones', icono: Boxes, permiso: 'gestionar_recursos_y_fondos' },
+      { ruta: '/fondos', texto: 'Fondos', icono: Wallet, permiso: 'gestionar_recursos_y_fondos' },
+      { ruta: '/donar', texto: 'Donar y mis donaciones', icono: HandHeart, permiso: 'donar' },
+      { ruta: '/donaciones', texto: 'Donaciones', icono: DollarSign, permiso: 'registrar_donaciones' },
       { ruta: '/centros-donacion', texto: 'Centros de donación', icono: HandHeart },
     ],
   },
@@ -73,7 +55,7 @@ export const GRUPOS_MENU: GrupoMenu[] = [
     titulo: 'Informes y análisis',
     icono: PieChart,
     elementos: [
-      { ruta: '/reportes-pdf', texto: 'Reportes PDF', icono: FileText },
+      { ruta: '/reportes-pdf', texto: 'Reportes PDF', icono: FileText, permiso: 'exportar_informacion' },
       { ruta: '/alertas', texto: 'Alertas y Notif.', icono: Bell },
     ],
   },
@@ -83,13 +65,11 @@ export const GRUPOS_MENU: GrupoMenu[] = [
     icono: Shield,
     elementos: [
       { ruta: '/usuarios', texto: 'Usuarios y Roles', icono: UserCog, permiso: 'administrar_cuentas' },
-      { ruta: '/perfil', texto: 'Mi perfil', icono: User },
     ],
   },
 ];
 
 export const ELEMENTOS_PIE: ElementoMenu[] = [
-  { ruta: '/configuracion', texto: 'Ayuda y configuración', icono: Settings },
   { ruta: '/ayuda', texto: 'Ayuda y documentación', icono: BookOpen },
   { ruta: '/equipo', texto: 'Equipo de desarrollo', icono: ShieldCheck },
 ];

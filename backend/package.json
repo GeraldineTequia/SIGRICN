@@ -15,6 +15,8 @@
     "inspeccionar-base": "tsx scripts/inspeccionar_base.ts",
     "promover-administrador": "tsx scripts/promover_administrador.ts",
     "crear-indices": "tsx scripts/crear_indices.ts",
+    "sembrar-datos": "tsx scripts/sembrar_datos.ts",
+    "poblar-demostracion": "tsx scripts/poblar_demostracion.ts",
     "importar-emergencias": "tsx scripts/importar_emergencias.ts",
     "respaldar": "tsx scripts/respaldar_base.ts",
     "restaurar": "tsx scripts/restaurar_base.ts",

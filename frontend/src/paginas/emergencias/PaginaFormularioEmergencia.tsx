@@ -43,8 +43,11 @@ export function PaginaFormularioEmergencia() {
   if (es_edicion && consulta.error) return <ErrorCarga mensaje={consulta.error} codigo={consulta.codigo_error} al_reintentar={consulta.recargar} />;
   if (es_edicion && !consulta.datos) return <Cargando />;
   const registro = consulta.datos;
+  if (registro && registro.es_editable === false) {
+    return <ErrorCarga mensaje="La emergencia está finalizada y no se puede editar." codigo={409} />;
+  }
   return (
-    <RequierePermiso permiso={es_edicion ? 'editar_registros_operativos' : 'crear_registros_operativos'}>
+    <RequierePermiso permiso="gestionar_emergencias">
       <PaginaFormulario<Emergencia>
         titulo="Registrar / editar / clasificar emergencia"
         descripcion="Formulario validado y prevención de errores."

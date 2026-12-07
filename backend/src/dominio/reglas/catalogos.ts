@@ -1,28 +1,21 @@
+import { catalogos_vigentes } from './catalogos_dinamicos';
+
 /**
- * Catálogos de valores permitidos del dominio SGRICN.
+ * Valores FIJOS del dominio SGRICN: estados, roles, transiciones y demás listas de las que depende
+ * la lógica del sistema (patrón State, permisos, alertas). Cambiarlos exige cambiar código.
+ *
+ * Las listas de negocio que un administrador puede mantener (tipos de emergencia, de necesidad,
+ * de donación, métodos, recursos, funciones, orígenes de fondos y condiciones de vulnerabilidad)
+ * NO están aquí: viven en la colección "Catalogos" de MongoDB (ver catalogos_dinamicos.ts).
+ *
  * Este archivo no depende de Express, Mongoose ni React: lo reutilizan el backend y el frontend
- * (mediante el alias @dominio) para que las listas de valores sean una sola fuente de verdad.
+ * (mediante el alias @dominio).
  */
 
 export const ROLES = ['usuario', 'funcionario', 'administrador'] as const;
 export type Rol = (typeof ROLES)[number];
 
 export const ESTADOS_CUENTA = ['activo', 'inactivo'] as const;
-export type EstadoCuenta = (typeof ESTADOS_CUENTA)[number];
-
-export const TIPOS_EMERGENCIA = [
-  'Inundación',
-  'Terremoto',
-  'Deslizamiento',
-  'Avenida torrencial',
-  'Incendio forestal',
-  'Vendaval',
-  'Huracán',
-  'Sequía',
-  'Tsunami',
-  'Erupción volcánica',
-  'Otro',
-] as const;
 
 export const NIVELES_EMERGENCIA = ['bajo', 'medio', 'alto', 'critico'] as const;
 export type NivelEmergencia = (typeof NIVELES_EMERGENCIA)[number];
@@ -45,8 +38,20 @@ export const EQUIVALENCIAS_ESTADO_HEREDADO: Record<string, EstadoEmergencia> = {
   inactiva: 'finalizada',
 };
 
+/**
+ * Elementos protegidos del catálogo de donaciones (colección Catalogos): sostienen reglas del código
+ * (sólo lo monetario suma a los fondos; los bienes se registran en especie). No se desactivan ni eliminan.
+ */
+export const TIPO_DONACION_MONETARIA = 'Monetaria';
+export const METODO_DONACION_ESPECIE = 'Especie';
+
 export const PRIORIDADES = ['baja', 'media', 'alta', 'critica'] as const;
 export type Prioridad = (typeof PRIORIDADES)[number];
+
+/** Rango numérico de una prioridad (baja = 1 … crítica = 4; sin clasificar = 0) para ordenar de mayor a menor. */
+export function rango_prioridad(prioridad: unknown): number {
+  return (PRIORIDADES as readonly unknown[]).indexOf(prioridad) + 1;
+}
 
 export const ESTADOS_ZONA = ['activa', 'en_recuperacion', 'cerrada'] as const;
 
@@ -59,92 +64,33 @@ export const ESTADOS_ATENCION_ZONA = [
 ] as const;
 export type EstadoAtencionZona = (typeof ESTADOS_ATENCION_ZONA)[number];
 
-export const TIPOS_NECESIDAD = [
-  'Alimentos',
-  'Agua potable',
-  'Albergue',
-  'Medicamentos',
-  'Atención médica',
-  'Ropa',
-  'Higiene',
-  'Transporte',
-  'Apoyo psicosocial',
-  'Otro',
-] as const;
 export const ESTADOS_NECESIDAD = ['pendiente', 'en_proceso', 'atendida'] as const;
 export const AMBITOS_NECESIDAD = ['zona', 'familia', 'persona'] as const;
-export type AmbitoNecesidad = (typeof AMBITOS_NECESIDAD)[number];
 
-export const TIPOS_DONACION = ['Monetaria', 'Alimentos', 'Ropa', 'Medicamentos', 'Higiene', 'Otro'] as const;
-export const METODOS_DONACION = ['PSE', 'Transferencia', 'Efectivo', 'Tarjeta', 'Especie'] as const;
-export const ESTADOS_DONACION = ['registrada', 'en_verificacion', 'confirmada', 'rechazada', 'anulada'] as const;
+/** `pendiente`: donación ciudadana en línea esperando la respuesta de la pasarela de pagos (HU-044). */
+export const ESTADOS_DONACION = ['pendiente', 'registrada', 'en_verificacion', 'confirmada', 'rechazada', 'anulada'] as const;
 
 export const ESTADOS_CENTRO = ['activo', 'inactivo'] as const;
-export const TIPOS_DONACION_CENTRO = ['Alimentos', 'Ropa', 'Medicamentos', 'Higiene', 'Agua', 'Monetaria', 'Otro'] as const;
 
 export const ESTADOS_REPORTE_CIUDADANO = ['pendiente', 'en_revision', 'verificado', 'descartado'] as const;
 
-export const TIPOS_RECURSO_MATERIAL = [
-  'Agua',
-  'Alimentos',
-  'Kits de emergencia',
-  'Carpas',
-  'Frazadas',
-  'Medicamentos',
-  'Herramientas',
-  'Vehículos',
-  'Combustible',
-  'Otro',
-] as const;
 export const ESTADOS_RECURSO = ['activo', 'inactivo'] as const;
 export const DISPONIBILIDADES_RECURSO = ['disponible', 'insuficiente', 'agotado'] as const;
 export type DisponibilidadRecurso = (typeof DISPONIBILIDADES_RECURSO)[number];
 
-export const TIPOS_MOVIMIENTO_RECURSO = ['ingreso', 'asignacion', 'entrega', 'devolucion', 'agotamiento', 'anulacion'] as const;
-export type TipoMovimientoRecurso = (typeof TIPOS_MOVIMIENTO_RECURSO)[number];
-
 export const ESTADOS_ASIGNACION = ['asignada', 'entregada_parcialmente', 'entregada', 'cerrada', 'anulada'] as const;
 
-export const FUNCIONES_RECURSO_HUMANO = [
-  'Rescate',
-  'Atención médica',
-  'Apoyo psicosocial',
-  'Logística',
-  'Ingeniería estructural',
-  'Bomberos',
-  'Censo y registro',
-  'Comunicaciones',
-  'Voluntariado general',
-  'Otro',
-] as const;
 export const DISPONIBILIDADES_RECURSO_HUMANO = ['disponible', 'asignado', 'no_disponible'] as const;
 
-export const ORIGENES_FONDO = [
-  'Nacional (UNGRD)',
-  'Departamental',
-  'Municipal',
-  'Donación',
-  'Cooperación internacional',
-  'Privado',
-  'Otro',
-] as const;
 export const ESTADOS_FONDO = ['activo', 'cerrado'] as const;
 export const TIPOS_MOVIMIENTO_FONDO = ['compromiso', 'gasto', 'anulacion_compromiso', 'anulacion_gasto', 'ajuste_asignacion'] as const;
 export type TipoMovimientoFondo = (typeof TIPOS_MOVIMIENTO_FONDO)[number];
 
+/** HU-048: origen del fondo al que entran las donaciones confirmadas (valor del catálogo «Orígenes de fondos»). */
+export const ORIGEN_FONDO_DONACION = 'Donación';
+
 /** Moneda de los montos financieros: pesos colombianos enteros (sin decimales). */
 export const MONEDA = 'COP';
-
-export const CONDICIONES_VULNERABILIDAD = [
-  'discapacidad',
-  'movilidad_reducida',
-  'enfermedad_cronica',
-  'embarazo_o_lactancia',
-  'menor_no_acompanado',
-  'adulto_mayor_sin_red_de_apoyo',
-  'requiere_medicamentos',
-  'otra',
-] as const;
 
 export const GRUPOS_EDAD = ['nino', 'adolescente', 'adulto', 'adulto_mayor', 'pendiente'] as const;
 export type GrupoEdad = (typeof GRUPOS_EDAD)[number];
@@ -157,14 +103,13 @@ export const TIPOS_ALERTA = [
   'cambio_estado_emergencia',
   'asignacion_recurso',
   'entrega_recurso',
+  'devolucion_recurso',
+  'asignacion_anulada',
   'reporte_ciudadano',
 ] as const;
 export type TipoAlerta = (typeof TIPOS_ALERTA)[number];
 export const SEVERIDADES_ALERTA = ['informativa', 'media', 'alta', 'critica'] as const;
 export type SeveridadAlerta = (typeof SEVERIDADES_ALERTA)[number];
-
-export const ESTADOS_UBICACION = ['sin_ubicacion', 'pendiente', 'confirmada'] as const;
-export type EstadoUbicacion = (typeof ESTADOS_UBICACION)[number];
 
 export const ETIQUETAS: Record<string, string> = {
   bajo: 'Bajo',
@@ -186,7 +131,8 @@ export const ETIQUETAS: Record<string, string> = {
   cerrada: 'Cerrada',
   pendiente: 'Pendiente',
   en_proceso: 'En proceso',
-  atendida: 'Atendida',
+  // Valor almacenado `atendida`; la HU-029 lo llama "cubierta".
+  atendida: 'Cubierta',
   registrada: 'Registrada',
   en_verificacion: 'En verificación',
   confirmada: 'Confirmada',
@@ -208,8 +154,8 @@ export const ETIQUETAS: Record<string, string> = {
   usuario: 'Usuario',
   funcionario: 'Funcionario',
   administrador: 'Administrador',
-  nino: 'Niño o niña (0–11)',
-  adolescente: 'Adolescente (12–17)',
+  nino: 'Niño o niña (0–12)',
+  adolescente: 'Adolescente (13–17)',
   adulto: 'Adulto (18–59)',
   adulto_mayor: 'Adulto mayor (60+)',
   sin_ubicacion: 'Sin ubicación',
@@ -221,6 +167,8 @@ export const ETIQUETAS: Record<string, string> = {
   anulacion_compromiso: 'Anulación de compromiso',
   anulacion_gasto: 'Anulación de gasto',
   ajuste_asignacion: 'Ajuste de asignación',
+  ingreso_donacion: 'Ingreso por donación',
+  reverso_donacion: 'Reverso de donación anulada',
   ingreso: 'Ingreso',
   asignacion: 'Asignación',
   entrega: 'Entrega',
@@ -228,18 +176,13 @@ export const ETIQUETAS: Record<string, string> = {
   agotamiento: 'Agotamiento',
   anulacion: 'Anulación',
   informativa: 'Informativa',
-  discapacidad: 'Discapacidad',
-  movilidad_reducida: 'Movilidad reducida',
-  enfermedad_cronica: 'Enfermedad crónica',
-  embarazo_o_lactancia: 'Embarazo o lactancia',
-  menor_no_acompanado: 'Menor no acompañado',
-  adulto_mayor_sin_red_de_apoyo: 'Adulto mayor sin red de apoyo',
-  requiere_medicamentos: 'Requiere medicamentos',
-  otra: 'Otra',
 };
 
-/** Devuelve la etiqueta legible de un valor de catálogo, o el mismo valor si no está catalogado. */
+/**
+ * Devuelve la etiqueta legible de un valor: primero la de los catálogos de la base de datos,
+ * luego la de los valores fijos; si no está catalogado, el mismo valor.
+ */
 export function obtener_etiqueta(valor: string | null | undefined): string {
   if (valor === null || valor === undefined || valor === '') return '—';
-  return ETIQUETAS[valor] ?? valor;
+  return catalogos_vigentes.etiqueta(valor) ?? ETIQUETAS[valor] ?? valor;
 }

@@ -5,6 +5,12 @@ export function es_visible(campo: DefinicionCampo, datos: Record<string, unknown
   return campo.visible_si ? campo.visible_si(datos) : true;
 }
 
+/** El campo participa en esta operación (creación o edición) y está visible. */
+export function aplica_campo(campo: DefinicionCampo, datos: Record<string, unknown>, es_edicion: boolean): boolean {
+  if (es_edicion ? campo.solo_creacion : campo.solo_edicion) return false;
+  return es_visible(campo, datos);
+}
+
 /**
  * Construye el cuerpo que se envía a la API: sólo campos visibles del formulario,
  * texto vacío convertido en null y números convertidos desde el texto del control.
@@ -12,7 +18,7 @@ export function es_visible(campo: DefinicionCampo, datos: Record<string, unknown
 export function preparar_envio(datos: Record<string, unknown>, campos: DefinicionCampo[], es_edicion: boolean): Record<string, unknown> {
   const envio: Record<string, unknown> = {};
   for (const campo of campos) {
-    if (!es_visible(campo, datos) || (es_edicion && campo.solo_creacion)) continue;
+    if (!aplica_campo(campo, datos, es_edicion)) continue;
     let valor = datos[campo.nombre];
     if (typeof valor === 'string') valor = valor.trim() === '' ? null : valor.trim();
     if ((campo.tipo === 'numero' || campo.tipo === 'entero') && typeof valor === 'string') valor = Number(valor.replace(',', '.'));

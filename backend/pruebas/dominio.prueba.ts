@@ -105,8 +105,10 @@ describe('Patrón State', () => {
 
 describe('Población, prioridad, recursos y fondos', () => {
   it('clasifica grupos de edad sin solapamientos y deja pendiente si falta la edad', () => {
-    expect(clasificar_grupo_edad(11)).toBe('nino');
-    expect(clasificar_grupo_edad(12)).toBe('adolescente');
+    expect(clasificar_grupo_edad(12)).toBe('nino');
+    expect(clasificar_grupo_edad(13)).toBe('adolescente');
+    expect(clasificar_grupo_edad(65)).toBe('adulto_mayor');
+    expect(clasificar_grupo_edad(null)).toBe('pendiente');
     expect(clasificar_grupo_edad(17)).toBe('adolescente');
     expect(clasificar_grupo_edad(18)).toBe('adulto');
     expect(clasificar_grupo_edad(60)).toBe('adulto_mayor');
@@ -127,9 +129,24 @@ describe('Población, prioridad, recursos y fondos', () => {
       personas_afectadas: 4320,
       necesidades_criticas_pendientes: 2,
       estado_atencion: 'sin_atender',
-    });
+    }, { porcentaje_afectacion_agravante: 70, personas_afectadas_agravante: 1000 });
     expect(sugerencia.prioridad).toBe('critica');
     expect(sugerencia.motivos.length).toBeGreaterThan(3);
+  });
+
+  it('los umbrales de prioridad vienen de la configuración, no del código', () => {
+    const datos = {
+      nivel_afectacion: 'bajo',
+      porcentaje_afectacion: 75,
+      nivel_emergencia: 'alto',
+      personas_afectadas: 1500,
+      necesidades_criticas_pendientes: 0,
+      estado_atencion: 'en_atencion',
+    };
+    const estricta = sugerir_prioridad_zona(datos, { porcentaje_afectacion_agravante: 90, personas_afectadas_agravante: 5000 });
+    const flexible = sugerir_prioridad_zona(datos, { porcentaje_afectacion_agravante: 70, personas_afectadas_agravante: 1000 });
+    expect(estricta.prioridad).toBe('baja');
+    expect(flexible.prioridad).toBe('alta');
   });
 
   it('calcula disponibilidad y saldo', () => {

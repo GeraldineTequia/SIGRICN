@@ -72,15 +72,20 @@ describe('RF4 · Permisos verificados en el backend', () => {
     const objetivo = await cliente_con_rol(entorno.aplicacion, 'usuario');
     const respuesta = await funcionario.patch(`/api/usuarios/${objetivo.id}/rol`, { rol: 'administrador' });
     expect(respuesta.status).toBe(403);
+    expect(respuesta.body.mensaje).toBe('No puedes asignar permisos superiores a tu rol.');
     expect((await funcionario.patch(`/api/usuarios/${objetivo.id}/rol`, { rol: 'funcionario' })).status).toBe(200);
+    // HU-005: el funcionario sólo cambia "usuario" → "funcionario"; no puede devolver la cuenta a "usuario".
+    const regreso = await funcionario.patch(`/api/usuarios/${objetivo.id}/rol`, { rol: 'usuario' });
+    expect(regreso.status).toBe(403);
+    expect(regreso.body.mensaje).toMatch(/solo puedes cambiar una cuenta de usuario a funcionario/);
   });
 });
 
 describe('RF5–RF9 · Emergencias, Strategy y State', () => {
   let emergencia_id = '';
 
-  it('funcionario crea una emergencia que inicia "activa" y se lista', async () => {
-    const respuesta = await funcionario.post('/api/emergencias', datos_emergencia());
+  it('el administrador crea una emergencia que inicia "activa" y se lista', async () => {
+    const respuesta = await administrador.post('/api/emergencias', datos_emergencia());
     expect(respuesta.status).toBe(201);
     expect(respuesta.body.datos.estado).toBe('activa');
     expect(respuesta.body.datos.estrategia).toBe('inundacion');
@@ -91,34 +96,34 @@ describe('RF5–RF9 · Emergencias, Strategy y State', () => {
   });
 
   it('no acepta el estado en el registro ni en PUT/PATCH genéricos', async () => {
-    expect((await funcionario.post('/api/emergencias', datos_emergencia({ estado: 'finalizada' }))).status).toBe(400);
-    expect((await funcionario.patch(`/api/emergencias/${emergencia_id}`, { estado: 'finalizada' })).status).toBe(400);
+    expect((await administrador.post('/api/emergencias', datos_emergencia({ estado: 'finalizada' }))).status).toBe(400);
+    expect((await administrador.patch(`/api/emergencias/${emergencia_id}`, { estado: 'finalizada' })).status).toBe(400);
   });
 
   it('terremoto 4.9 rechazado; 5.0 y 5.1 aceptados', async () => {
-    const rechazo = await funcionario.post('/api/emergencias', datos_emergencia({ tipo: 'Terremoto', magnitud: 4.9 }));
+    const rechazo = await administrador.post('/api/emergencias', datos_emergencia({ tipo: 'Terremoto', magnitud: 4.9 }));
     expect(rechazo.status).toBe(400);
     expect(rechazo.body.errores.magnitud).toBe(MENSAJE_MAGNITUD_TERREMOTO);
-    const aceptado = await funcionario.post('/api/emergencias', datos_emergencia({ tipo: 'Terremoto', magnitud: 5.0 }));
+    const aceptado = await administrador.post('/api/emergencias', datos_emergencia({ tipo: 'Terremoto', magnitud: 5.0 }));
     expect(aceptado.status).toBe(201);
     // La clasificación de la estrategia se persiste completa (RF8).
     expect(aceptado.body.datos.clasificacion).toMatchObject({ nivel_sugerido: 'medio' });
     expect((await usuario.get(`/api/emergencias/${aceptado.body.datos.id}`)).body.datos.clasificacion.nivel_sugerido).toBe('medio');
-    expect((await funcionario.post('/api/emergencias', datos_emergencia({ tipo: 'Terremoto', magnitud: 5.1 }))).status).toBe(201);
-    expect((await funcionario.post('/api/emergencias', datos_emergencia({ tipo: 'Terremoto' }))).status).toBe(400);
-    expect((await funcionario.post('/api/emergencias', datos_emergencia({ tipo: 'Terremoto', magnitud: 'abc' }))).status).toBe(400);
+    expect((await administrador.post('/api/emergencias', datos_emergencia({ tipo: 'Terremoto', magnitud: 5.1 }))).status).toBe(201);
+    expect((await administrador.post('/api/emergencias', datos_emergencia({ tipo: 'Terremoto' }))).status).toBe(400);
+    expect((await administrador.post('/api/emergencias', datos_emergencia({ tipo: 'Terremoto', magnitud: 'abc' }))).status).toBe(400);
   });
 
   it('aplica la regla en PATCH parciales y en cambios de tipo', async () => {
-    const terremoto = await funcionario.post('/api/emergencias', datos_emergencia({ tipo: 'Terremoto', magnitud: 6.2 }));
+    const terremoto = await administrador.post('/api/emergencias', datos_emergencia({ tipo: 'Terremoto', magnitud: 6.2 }));
     const id = terremoto.body.datos.id;
-    expect((await funcionario.patch(`/api/emergencias/${id}`, { magnitud: 4.9 })).status).toBe(400);
-    expect((await funcionario.patch(`/api/emergencias/${id}`, { magnitud: 5.0 })).status).toBe(200);
+    expect((await administrador.patch(`/api/emergencias/${id}`, { magnitud: 4.9 })).status).toBe(400);
+    expect((await administrador.patch(`/api/emergencias/${id}`, { magnitud: 5.0 })).status).toBe(200);
     // Cambio de tipo de inundación a terremoto sin magnitud: rechazado.
-    expect((await funcionario.patch(`/api/emergencias/${emergencia_id}`, { tipo: 'Terremoto' })).status).toBe(400);
-    expect((await funcionario.patch(`/api/emergencias/${emergencia_id}`, { tipo: 'Terremoto', magnitud: 5.1 })).status).toBe(200);
+    expect((await administrador.patch(`/api/emergencias/${emergencia_id}`, { tipo: 'Terremoto' })).status).toBe(400);
+    expect((await administrador.patch(`/api/emergencias/${emergencia_id}`, { tipo: 'Terremoto', magnitud: 5.1 })).status).toBe(200);
     // Al volver a otro tipo, la magnitud deja de aplicar.
-    const otro = await funcionario.patch(`/api/emergencias/${emergencia_id}`, { tipo: 'Inundación' });
+    const otro = await administrador.patch(`/api/emergencias/${emergencia_id}`, { tipo: 'Inundación' });
     expect(otro.status).toBe(200);
     expect(otro.body.datos.magnitud).toBeNull();
   });
@@ -154,10 +159,10 @@ describe('RF5–RF9 · Emergencias, Strategy y State', () => {
   });
 
   it('transiciones válidas registran historial y fechaFin; inválidas devuelven 409', async () => {
-    expect((await funcionario.post(`/api/emergencias/${emergencia_id}/transiciones`, { estado: 'finalizada' })).status).toBe(409);
-    expect((await funcionario.post(`/api/emergencias/${emergencia_id}/transiciones`, { estado: 'en_atencion' })).status).toBe(200);
+    expect((await administrador.post(`/api/emergencias/${emergencia_id}/transiciones`, { estado: 'finalizada' })).status).toBe(409);
+    expect((await administrador.post(`/api/emergencias/${emergencia_id}/transiciones`, { estado: 'en_atencion' })).status).toBe(200);
     expect((await administrador.post(`/api/emergencias/${emergencia_id}/transiciones`, { estado: 'controlada' })).status).toBe(200);
-    const final = await funcionario.post(`/api/emergencias/${emergencia_id}/transiciones`, { estado: 'finalizada', observacion: 'Cierre' });
+    const final = await administrador.post(`/api/emergencias/${emergencia_id}/transiciones`, { estado: 'finalizada', observacion: 'Cierre' });
     expect(final.status).toBe(200);
     expect(final.body.datos.fecha_fin).toBeTruthy();
     const historial = await usuario.get(`/api/emergencias/${emergencia_id}/historial`);
@@ -167,10 +172,10 @@ describe('RF5–RF9 · Emergencias, Strategy y State', () => {
   });
 
   it('controla la concurrencia: dos transiciones simultáneas sólo aplican una', async () => {
-    const nueva = await funcionario.post('/api/emergencias', datos_emergencia({ titulo: 'Concurrencia de estados' }));
+    const nueva = await administrador.post('/api/emergencias', datos_emergencia({ titulo: 'Concurrencia de estados' }));
     const id = nueva.body.datos.id;
     const resultados = await Promise.all([
-      funcionario.post(`/api/emergencias/${id}/transiciones`, { estado: 'en_atencion' }),
+      administrador.post(`/api/emergencias/${id}/transiciones`, { estado: 'en_atencion' }),
       administrador.post(`/api/emergencias/${id}/transiciones`, { estado: 'en_atencion' }),
     ]);
     expect(resultados.map((resultado) => resultado.status).sort()).toEqual([200, 409]);
@@ -182,7 +187,7 @@ describe('RF10–RF13 · Zonas, ubicación por dirección e integridad', () => {
   let zona_id = '';
 
   beforeAll(async () => {
-    emergencia_id = (await funcionario.post('/api/emergencias', datos_emergencia({ titulo: 'Emergencia con zonas' }))).body.datos.id;
+    emergencia_id = (await administrador.post('/api/emergencias', datos_emergencia({ titulo: 'Emergencia con zonas' }))).body.datos.id;
   });
 
   it('busca la dirección, guarda la ubicación confirmada y la recupera al recargar', async () => {
@@ -194,7 +199,7 @@ describe('RF10–RF13 · Zonas, ubicación por dirección e integridad', () => {
     expect(busqueda.status).toBe(200);
     expect(busqueda.body.datos.coincidencias).toHaveLength(2);
     const elegida = busqueda.body.datos.coincidencias[0];
-    const creada = await funcionario.post('/api/zonas', {
+    const creada = await administrador.post('/api/zonas', {
       ...datos_zona(emergencia_id),
       ubicacion: {
         estado: 'confirmada',
@@ -218,7 +223,7 @@ describe('RF10–RF13 · Zonas, ubicación por dirección e integridad', () => {
   });
 
   it('si cambia la dirección, la ubicación anterior queda pendiente y sale del mapa', async () => {
-    const editada = await funcionario.patch(`/api/zonas/${zona_id}`, { direccion: 'Carrera 7 #20-15' });
+    const editada = await administrador.patch(`/api/zonas/${zona_id}`, { direccion: 'Carrera 7 #20-15' });
     expect(editada.body.datos.ubicacion.estado).toBe('pendiente');
     const mapa = await usuario.get('/api/mapa?capas=zonas');
     const elemento = mapa.body.datos.elementos.find((item: { id: string }) => item.id === zona_id);
@@ -227,7 +232,7 @@ describe('RF10–RF13 · Zonas, ubicación por dirección e integridad', () => {
   });
 
   it('una confirmación hecha con otra dirección no se acepta como confirmada', async () => {
-    const respuesta = await funcionario.post('/api/zonas', {
+    const respuesta = await administrador.post('/api/zonas', {
       ...datos_zona(emergencia_id, { direccion: 'Calle 30 #1-1', barrio: 'Centro' }),
       ubicacion: { estado: 'confirmada', punto: { latitud: 5.7, longitud: -76.6 }, direccion_consultada: 'Otra dirección distinta' },
     });
@@ -238,7 +243,7 @@ describe('RF10–RF13 · Zonas, ubicación por dirección e integridad', () => {
     entorno.geocodificador.resultados = [];
     const sin_resultados = await funcionario.get('/api/geocodificacion?pais=Colombia&departamento=Chocó&municipio=Quibdó&direccion=Dirección inexistente');
     expect(sin_resultados.body.datos.coincidencias).toHaveLength(0);
-    const respuesta = await funcionario.post('/api/zonas', datos_zona(emergencia_id, { direccion: 'Vereda sin nomenclatura', barrio: '' }));
+    const respuesta = await administrador.post('/api/zonas', datos_zona(emergencia_id, { direccion: 'Vereda sin nomenclatura', barrio: 'Vereda El Llano' }));
     expect(respuesta.status).toBe(201);
     expect(respuesta.body.datos.ubicacion).toMatchObject({ estado: 'sin_ubicacion', punto: null });
   });
@@ -252,8 +257,8 @@ describe('RF10–RF13 · Zonas, ubicación por dirección e integridad', () => {
   });
 
   it('valida porcentajes, relaciones y transiciones de atención', async () => {
-    expect((await funcionario.post('/api/zonas', datos_zona(emergencia_id, { porcentaje_afectacion: 120 }))).status).toBe(400);
-    expect((await funcionario.post('/api/zonas', datos_zona('noexiste123'))).status).toBe(400);
+    expect((await administrador.post('/api/zonas', datos_zona(emergencia_id, { porcentaje_afectacion: 120 }))).status).toBe(400);
+    expect((await administrador.post('/api/zonas', datos_zona('noexiste123'))).status).toBe(400);
     expect((await funcionario.patch(`/api/zonas/${zona_id}/atencion`, { estado_atencion: 'atendida_completamente' })).status).toBe(409);
     expect((await funcionario.patch(`/api/zonas/${zona_id}/atencion`, { estado_atencion: 'en_atencion' })).status).toBe(200);
     expect((await funcionario.patch(`/api/zonas/${zona_id}/atencion`, { estado_atencion: 'atendida_parcialmente' })).status).toBe(200);
@@ -324,15 +329,19 @@ describe('RF10–RF13 · Zonas, ubicación por dirección e integridad', () => {
       estado: 'pendiente',
     };
     expect((await funcionario.post('/api/necesidades', { ...necesidad, zona_id: undefined })).status).toBe(400);
-    expect((await funcionario.post('/api/necesidades', necesidad)).status).toBe(201);
-    expect((await funcionario.post('/api/necesidades', necesidad)).status).toBe(409);
+    const creada = await funcionario.post('/api/necesidades', necesidad);
+    expect(creada.status).toBe(201);
+    // HU-028 escenario 3: la repetida no se crea y se ofrece actualizar la existente.
+    const repetida = await funcionario.post('/api/necesidades', necesidad);
+    expect(repetida.status).toBe(409);
+    expect(repetida.body.errores.necesidad_existente).toBe(creada.body.datos.id);
   });
 });
 
 describe('Donaciones, centros y reportes ciudadanos', () => {
   let emergencia_id = '';
   beforeAll(async () => {
-    emergencia_id = (await funcionario.post('/api/emergencias', datos_emergencia({ titulo: 'Emergencia para donaciones' }))).body.datos.id;
+    emergencia_id = (await administrador.post('/api/emergencias', datos_emergencia({ titulo: 'Emergencia para donaciones' }))).body.datos.id;
   });
 
   it('las donaciones inician "registrada", no se confirman solas y ocultan al donante para el rol usuario', async () => {
@@ -357,7 +366,7 @@ describe('Donaciones, centros y reportes ciudadanos', () => {
   });
 
   it('el centro con donaciones no se elimina; un centro sin relaciones sí', async () => {
-    const centro = await funcionario.post('/api/centros-donacion', {
+    const centro = await administrador.post('/api/centros-donacion', {
       nombre: 'Centro de Acopio Quibdó',
       pais: 'Colombia',
       departamento: 'Chocó',

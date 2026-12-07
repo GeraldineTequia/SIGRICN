@@ -1,33 +1,39 @@
 import type { ConfiguracionEntorno } from '../configuracion/entorno';
 import type { IGeocodificador, IPublicadorEventos, IServicioCorreo } from '../dominio/contratos/servicios_externos';
 import type { RepositoriosAplicacion } from '../aplicacion/dto/repositorios';
-import { ServicioAlertas, ROLES_OPERATIVOS } from '../aplicacion/servicios/ServicioAlertas';
-import { ServicioAuditoria } from '../aplicacion/servicios/ServicioAuditoria';
-import { CacheConsultas } from '../aplicacion/servicios/CacheConsultas';
-import { ServicioAutenticacion } from '../aplicacion/servicios/ServicioAutenticacion';
-import { ServicioBusqueda, ServicioGeocodificacion, ServicioMapa, ServicioTablero } from '../aplicacion/servicios/ServicioConsultas';
-import { ServicioCuentas } from '../aplicacion/servicios/ServicioCuentas';
-import { ServicioEmergencias } from '../aplicacion/servicios/ServicioEmergencias';
-import type { ServicioEntidad } from '../aplicacion/servicios/ServicioEntidad';
-import { ServicioFondos } from '../aplicacion/servicios/ServicioFondos';
-import { ServicioHistorial } from '../aplicacion/servicios/ServicioHistorial';
-import { ServicioRecursos, ServicioAsignaciones } from '../aplicacion/servicios/ServicioRecursos';
-import { ServicioRecursosHumanos } from '../aplicacion/servicios/ServicioRecursosHumanos';
-import { ServicioReportesPdf } from '../aplicacion/servicios/ServicioReportesPdf';
-import { ServicioZonas } from '../aplicacion/servicios/ServicioZonas';
-import {
-  ServicioDonaciones,
-  ServicioReportesCiudadanos,
-  crear_servicio_centros,
-} from '../aplicacion/servicios/modulos_donaciones_reportes';
-import {
-  ServicioPersonas,
-  crear_servicio_familias,
-  crear_servicio_necesidades,
-  crear_servicio_poblacion,
-} from '../aplicacion/servicios/modulos_poblacion';
+import { ServicioAlertas } from '../aplicacion/servicios/comun/ServicioAlertas';
+import { ROLES_OPERATIVOS } from '../aplicacion/puertos/alertas';
+import { ServicioArticulosAyuda } from '../aplicacion/servicios/sistema/ServicioArticulosAyuda';
+import { ServicioAuditoria } from '../aplicacion/servicios/comun/ServicioAuditoria';
+import { ServicioCatalogos } from '../aplicacion/servicios/sistema/ServicioCatalogos';
+import { ServicioConfiguracionSistema } from '../aplicacion/servicios/sistema/ServicioConfiguracionSistema';
+import { CacheConsultas } from '../aplicacion/servicios/comun/CacheConsultas';
+import { ServicioAutenticacion } from '../aplicacion/servicios/cuentas/ServicioAutenticacion';
+import { ServicioBusqueda } from '../aplicacion/servicios/consultas/ServicioBusqueda';
+import { ServicioGeocodificacion } from '../aplicacion/servicios/consultas/ServicioGeocodificacion';
+import { ServicioMapa } from '../aplicacion/servicios/consultas/ServicioMapa';
+import { ServicioTablero } from '../aplicacion/servicios/consultas/ServicioTablero';
+import { ServicioCuentas } from '../aplicacion/servicios/cuentas/ServicioCuentas';
+import { ServicioEmergencias } from '../aplicacion/servicios/emergencias/ServicioEmergencias';
+import type { ServicioEntidad } from '../aplicacion/servicios/comun/ServicioEntidad';
+import { ServicioFondos } from '../aplicacion/servicios/donaciones/ServicioFondos';
+import { ServicioHistorial } from '../aplicacion/servicios/comun/ServicioHistorial';
+import { ServicioRecursos } from '../aplicacion/servicios/recursos/ServicioRecursos';
+import { ServicioAsignaciones } from '../aplicacion/servicios/recursos/ServicioAsignaciones';
+import { alertar_si_recursos_no_alcanzan } from '../aplicacion/servicios/recursos/alertas_inventario';
+import { ServicioRecursosHumanos } from '../aplicacion/servicios/recursos/ServicioRecursosHumanos';
+import { ServicioReportesPdf } from '../aplicacion/servicios/consultas/ServicioReportesPdf';
+import { ServicioZonas } from '../aplicacion/servicios/emergencias/ServicioZonas';
+import { ServicioDonaciones } from '../aplicacion/servicios/donaciones/ServicioDonaciones';
+import { ServicioReportesCiudadanos } from '../aplicacion/servicios/donaciones/ServicioReportesCiudadanos';
+import { crear_servicio_centros } from '../aplicacion/servicios/donaciones/ServicioCentrosAcopio';
+import { ServicioPersonas } from '../aplicacion/servicios/poblacion/ServicioPersonas';
+import { crear_servicio_familias } from '../aplicacion/servicios/poblacion/ServicioFamilias';
+import { crear_servicio_necesidades } from '../aplicacion/servicios/poblacion/ServicioNecesidades';
+import { crear_servicio_poblacion } from '../aplicacion/servicios/poblacion/ServicioPoblacion';
 import { AlmacenEvidenciasDisco } from '../infraestructura/almacenamiento/AlmacenEvidenciasDisco';
 import { ServicioCorreoSmtp } from '../infraestructura/correo/ServicioCorreoSmtp';
+import { PasarelaPagosSimulada } from '../infraestructura/pagos/PasarelaPagosSimulada';
 import { GeocodificadorNominatim } from '../infraestructura/geocodificacion/GeocodificadorNominatim';
 import { PublicadorEventosMemoria } from '../infraestructura/notificaciones/PublicadorEventosMemoria';
 import { MapeadorDocumento, type DefinicionMapeo } from '../infraestructura/persistencia/mapeadores/MapeadorDocumento';
@@ -40,6 +46,7 @@ import { RepositorioUsuarios } from '../infraestructura/persistencia/repositorio
 import { GeneradorPdfKit } from '../infraestructura/reportes/GeneradorPdfKit';
 import { CifradorAes } from '../infraestructura/seguridad/CifradorAes';
 import { HashBcrypt } from '../infraestructura/seguridad/HashBcrypt';
+import { ARTICULOS_AYUDA_INICIALES, CONFIGURACION_INICIAL, semilla_catalogo } from '../infraestructura/persistencia/semillas/datos_iniciales';
 import { GestorSesionesMongo } from '../infraestructura/sesiones/configurar_sesiones';
 
 export interface Contenedor {
@@ -69,6 +76,9 @@ export interface Contenedor {
   busqueda: ServicioBusqueda;
   geocodificacion: ServicioGeocodificacion;
   reportes_pdf: ServicioReportesPdf;
+  catalogos: ServicioCatalogos;
+  configuracion_sistema: ServicioConfiguracionSistema;
+  articulos_ayuda: ServicioArticulosAyuda;
 }
 
 export interface SustitucionesContenedor {
@@ -107,6 +117,9 @@ export function crear_contenedor(configuracion: ConfiguracionEntorno, sustitucio
     alertas: repositorio(modelos.ModeloAlerta, mapeos.MAPEO_ALERTA),
     lecturas_alertas: repositorio(modelos.ModeloLecturaAlerta, mapeos.MAPEO_LECTURA_ALERTA),
     auditoria: repositorio(modelos.ModeloAuditoria, mapeos.MAPEO_AUDITORIA),
+    catalogos: repositorio(modelos.ModeloCatalogo, mapeos.MAPEO_CATALOGO),
+    configuracion_sistema: repositorio(modelos.ModeloConfiguracionSistema, mapeos.MAPEO_CONFIGURACION_SISTEMA),
+    articulos_ayuda: repositorio(modelos.ModeloArticuloAyuda, mapeos.MAPEO_ARTICULO_AYUDA),
     estadisticas: new RepositorioEstadisticas(),
   };
 
@@ -120,6 +133,15 @@ export function crear_contenedor(configuracion: ConfiguracionEntorno, sustitucio
   const alertas = new ServicioAlertas(repositorios.alertas, repositorios.lecturas_alertas, publicador);
   const sesiones = new GestorSesionesMongo();
   const cache = new CacheConsultas(publicador);
+  const fondos = new ServicioFondos(repositorios, auditoria, publicador);
+  const emergencias = new ServicioEmergencias(repositorios, auditoria, publicador, historial, alertas);
+  const configuracion_sistema = new ServicioConfiguracionSistema(repositorios.configuracion_sistema);
+  const zonas = new ServicioZonas(repositorios, auditoria, publicador, historial, alertas, configuracion_sistema);
+  const recursos_humanos = new ServicioRecursosHumanos(repositorios, auditoria, publicador, zonas, emergencias);
+  // EP-03: al cerrar una emergencia, sus equipos humanos quedan libres.
+  emergencias.al_finalizar(async (emergencia_id, contexto) => {
+    await recursos_humanos.liberar_por_cierre(emergencia_id, contexto);
+  });
 
   return {
     configuracion,
@@ -138,8 +160,8 @@ export function crear_contenedor(configuracion: ConfiguracionEntorno, sustitucio
       url_frontend: configuracion.url_frontend,
     }),
     cuentas: new ServicioCuentas(repositorios.usuarios, sesiones, auditoria, publicador),
-    emergencias: new ServicioEmergencias(repositorios, auditoria, publicador, historial, alertas),
-    zonas: new ServicioZonas(repositorios, auditoria, publicador, historial, alertas),
+    emergencias,
+    zonas,
     poblacion: crear_servicio_poblacion(repositorios, auditoria, publicador),
     familias: crear_servicio_familias(repositorios, auditoria, publicador),
     personas: new ServicioPersonas(repositorios, auditoria, publicador),
@@ -155,9 +177,10 @@ export function crear_contenedor(configuracion: ConfiguracionEntorno, sustitucio
         responsable,
         clave_deduplicacion: `necesidad_critica:${necesidad.id}`,
       });
-    }),
+    }, (necesidad, responsable) => alertar_si_recursos_no_alcanzan(repositorios, alertas, necesidad, responsable)),
     centros: crear_servicio_centros(repositorios, auditoria, publicador),
-    donaciones: new ServicioDonaciones(repositorios, auditoria, publicador, historial),
+    // EP-11: pasarela de pagos SIMULADA (modo prueba). Para producción, reemplazar por una integración real.
+    donaciones: new ServicioDonaciones(repositorios, auditoria, publicador, historial, fondos, { pasarela: new PasarelaPagosSimulada(), correo }),
     reportes_ciudadanos: new ServicioReportesCiudadanos(
       repositorios,
       auditoria,
@@ -167,13 +190,37 @@ export function crear_contenedor(configuracion: ConfiguracionEntorno, sustitucio
       new AlmacenEvidenciasDisco(configuracion.directorio_evidencias),
     ),
     recursos: new ServicioRecursos(repositorios, auditoria, publicador, alertas),
-    asignaciones: new ServicioAsignaciones(repositorios, auditoria, publicador, alertas),
-    recursos_humanos: new ServicioRecursosHumanos(repositorios, auditoria, publicador),
-    fondos: new ServicioFondos(repositorios, auditoria, publicador),
+    asignaciones: new ServicioAsignaciones(repositorios, auditoria, publicador, alertas, emergencias, zonas),
+    recursos_humanos,
+    fondos,
     tablero: new ServicioTablero(repositorios, cache),
     mapa: new ServicioMapa(repositorios, cache),
     busqueda: new ServicioBusqueda(repositorios),
     geocodificacion: new ServicioGeocodificacion(geocodificador),
-    reportes_pdf: new ServicioReportesPdf(repositorios, new GeneradorPdfKit()),
+    reportes_pdf: new ServicioReportesPdf(repositorios, new GeneradorPdfKit(), configuracion_sistema),
+    catalogos: new ServicioCatalogos(repositorios),
+    configuracion_sistema,
+    articulos_ayuda: new ServicioArticulosAyuda(repositorios.articulos_ayuda),
   };
+}
+
+/**
+ * Prepara las colecciones de datos del sistema (catálogos, configuración del sistema y artículos de ayuda):
+ * 1. Siembra los datos iniciales SÓLO en lo que esté vacío (nunca sobrescribe lo que ya está en la base).
+ * 2. Carga en memoria los catálogos vigentes desde MongoDB (los usan el validador y las etiquetas).
+ * Se ejecuta al iniciar el servidor, antes de aceptar solicitudes.
+ */
+export async function preparar_datos_sistema(contenedor: Contenedor): Promise<{ catalogos: number; configuracion: boolean; articulos: number }> {
+  const catalogos = await contenedor.catalogos.sembrar(semilla_catalogo);
+  const configuracion = await contenedor.configuracion_sistema.sembrar(CONFIGURACION_INICIAL);
+  const articulos = await contenedor.articulos_ayuda.sembrar(ARTICULOS_AYUDA_INICIALES);
+  await contenedor.catalogos.cargar();
+  await contenedor.configuracion_sistema.vigente();
+  return { catalogos, configuracion, articulos };
+}
+
+/** Relee los datos del sistema desde MongoDB (útil si hay varias instancias del servidor). */
+export async function recargar_datos_sistema(contenedor: Contenedor): Promise<void> {
+  await contenedor.catalogos.cargar();
+  contenedor.configuracion_sistema.recargar();
 }

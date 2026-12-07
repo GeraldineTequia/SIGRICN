@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { hash_token } from '../src/aplicacion/servicios/ServicioAutenticacion';
+import { hash_codigo } from '../src/aplicacion/servicios/cuentas/ServicioAutenticacion';
 import { ModeloTokenRecuperacion, ModeloUsuario } from '../src/infraestructura/persistencia/modelos/modelos';
 import { COLECCIONES_NUEVAS } from '../src/infraestructura/persistencia/nombres_colecciones';
 import {
@@ -142,53 +142,71 @@ describe('RF2 · Inicio y cierre de sesión', () => {
   });
 });
 
-describe('RF3 · Recuperación de contraseña', () => {
-  const extraer_token = () => {
-    const ultimo = entorno.correo.mensajes.at(-1);
-    const coincidencia = ultimo?.texto.match(/token=([A-Za-z0-9_%-]+)/);
-    return coincidencia ? decodeURIComponent(coincidencia[1]) : '';
-  };
+describe('RF3 / HU-004 · Recuperación de contraseña con código', () => {
+  const CORREO = 'natalia.prueba@ejemplo.com';
+  const extraer_codigo = () => entorno.correo.mensajes.at(-1)?.texto.match(/código de verificación es (\d{6})/)?.[1] ?? '';
+  const id_natalia = async () => String((await ModeloUsuario.findOne({ correo: CORREO }).lean<Record<string, unknown>>())?._id);
 
-  it('responde de forma genérica exista o no la cuenta y sólo guarda el hash del token', async () => {
+  it('responde de forma genérica exista o no la cuenta y sólo guarda el hash del código', async () => {
     const cliente = new ClientePrueba(entorno.aplicacion);
     await cliente.preparar_csrf();
     const enviados_antes = entorno.correo.mensajes.length;
-    const existente = await cliente.post('/api/auth/recuperar-contrasena', { correo: 'natalia.prueba@ejemplo.com' });
+    const existente = await cliente.post('/api/auth/recuperar-contrasena', { correo: CORREO });
     const inexistente = await cliente.post('/api/auth/recuperar-contrasena', { correo: 'nadie@ejemplo.com' });
     expect(existente.status).toBe(200);
     expect(existente.body.mensaje).toBe(inexistente.body.mensaje);
-    expect(JSON.stringify(existente.body)).not.toMatch(/token/i);
+    expect(JSON.stringify(existente.body)).not.toMatch(/\d{6}/);
     expect(entorno.correo.mensajes.length).toBe(enviados_antes + 1);
-    const token = extraer_token();
-    const guardado = await ModeloTokenRecuperacion.findOne({ tokenHash: hash_token(token) }).lean<Record<string, unknown>>();
+    const codigo = extraer_codigo();
+    expect(codigo).toMatch(/^\d{6}$/);
+    expect(entorno.correo.mensajes.at(-1)?.texto).toMatch(/15 minutos/);
+    const guardado = await ModeloTokenRecuperacion.findOne({ tokenHash: hash_codigo(await id_natalia(), codigo) }).lean<Record<string, unknown>>();
     expect(guardado).not.toBeNull();
-    expect(JSON.stringify(guardado)).not.toContain(token);
-    expect(entorno.correo.mensajes.at(-1)?.texto).not.toMatch(/Clave segura/);
+    // Vence a los 15 minutos (HU-004).
+    const minutos = (new Date(String(guardado?.venceEn)).getTime() - Date.now()) / 60_000;
+    expect(minutos).toBeGreaterThan(14);
+    expect(minutos).toBeLessThanOrEqual(15);
   });
 
-  it('restablece con token válido, invalida sesiones anteriores y no permite reutilizarlo', async () => {
+  it('restablece con el código correcto, invalida sesiones anteriores y no permite reutilizarlo', async () => {
     const sesion_previa = new ClientePrueba(entorno.aplicacion);
-    expect((await sesion_previa.iniciar_sesion('natalia.prueba@ejemplo.com', REGISTRO.password)).status).toBe(200);
+    expect((await sesion_previa.iniciar_sesion(CORREO, REGISTRO.password)).status).toBe(200);
     const cliente = new ClientePrueba(entorno.aplicacion);
     await cliente.preparar_csrf();
-    await cliente.post('/api/auth/recuperar-contrasena', { correo: 'natalia.prueba@ejemplo.com' });
-    const token = extraer_token();
+    await cliente.post('/api/auth/recuperar-contrasena', { correo: CORREO });
+    const codigo = extraer_codigo();
     const nueva = 'Nueva clave 2026';
-    const primera = await cliente.post('/api/auth/restablecer-contrasena', { token, password: nueva, confirmacion_password: nueva });
+    const primera = await cliente.post('/api/auth/restablecer-contrasena', { correo: CORREO, codigo, password: nueva, confirmacion_password: nueva });
     expect(primera.status).toBe(200);
+    expect(primera.body.mensaje).toBe('Tu contraseña fue actualizada.');
     expect((await sesion_previa.get('/api/auth/sesion')).status).toBe(401);
-    const reutilizado = await cliente.post('/api/auth/restablecer-contrasena', { token, password: 'Otra clave 2026', confirmacion_password: 'Otra clave 2026' });
+    const reutilizado = await cliente.post('/api/auth/restablecer-contrasena', { correo: CORREO, codigo, password: 'Otra clave 2026', confirmacion_password: 'Otra clave 2026' });
     expect(reutilizado.status).toBe(400);
-    expect((await new ClientePrueba(entorno.aplicacion).iniciar_sesion('natalia.prueba@ejemplo.com', nueva)).status).toBe(200);
+    expect((await new ClientePrueba(entorno.aplicacion).iniciar_sesion(CORREO, nueva)).status).toBe(200);
   });
 
-  it('rechaza un token vencido', async () => {
+  it('no deja continuar con un código incorrecto y lo invalida tras 5 intentos', async () => {
     const cliente = new ClientePrueba(entorno.aplicacion);
     await cliente.preparar_csrf();
-    await cliente.post('/api/auth/recuperar-contrasena', { correo: 'natalia.prueba@ejemplo.com' });
-    const token = extraer_token();
-    await ModeloTokenRecuperacion.updateOne({ tokenHash: hash_token(token) }, { $set: { venceEn: new Date(Date.now() - 1000) } });
-    const respuesta = await cliente.post('/api/auth/restablecer-contrasena', { token, password: 'Vencida 2026x', confirmacion_password: 'Vencida 2026x' });
+    await cliente.post('/api/auth/recuperar-contrasena', { correo: CORREO });
+    const codigo = extraer_codigo();
+    const incorrecto = codigo === '000000' ? '111111' : '000000';
+    const cuerpo = (valor: string) => ({ correo: CORREO, codigo: valor, password: 'Intento 2026xx', confirmacion_password: 'Intento 2026xx' });
+    const fallida = await cliente.post('/api/auth/restablecer-contrasena', cuerpo(incorrecto));
+    expect(fallida.status).toBe(400);
+    expect(fallida.body.errores.codigo).toBe('El código no es correcto.');
+    for (let intento = 0; intento < 4; intento += 1) await cliente.post('/api/auth/restablecer-contrasena', cuerpo(incorrecto));
+    expect((await cliente.post('/api/auth/restablecer-contrasena', cuerpo(codigo))).status).toBe(400);
+  });
+
+  it('rechaza un código vencido con "El código venció. Solicita uno nuevo"', async () => {
+    const cliente = new ClientePrueba(entorno.aplicacion);
+    await cliente.preparar_csrf();
+    await cliente.post('/api/auth/recuperar-contrasena', { correo: CORREO });
+    const codigo = extraer_codigo();
+    await ModeloTokenRecuperacion.updateOne({ tokenHash: hash_codigo(await id_natalia(), codigo) }, { $set: { venceEn: new Date(Date.now() - 1000) } });
+    const respuesta = await cliente.post('/api/auth/restablecer-contrasena', { correo: CORREO, codigo, password: 'Vencida 2026x', confirmacion_password: 'Vencida 2026x' });
     expect(respuesta.status).toBe(400);
+    expect(respuesta.body.errores.codigo).toBe('El código venció. Solicita uno nuevo.');
   });
 });

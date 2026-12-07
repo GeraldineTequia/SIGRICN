@@ -1,6 +1,6 @@
 import { LogIn, Mail, UserPlus } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { validar_contrasena } from '@dominio/reglas/contrasena';
 import { ESQUEMA_INICIO_SESION, ESQUEMA_REGISTRO, ESQUEMA_RESTABLECER, ESQUEMA_SOLICITUD_RECUPERACION } from '@dominio/validacion/esquemas';
 import { validar_datos } from '@dominio/validacion/validador';
@@ -73,14 +73,35 @@ function CampoContrasena({ nombre, etiqueta, valor, error, al_cambiar, autocompl
   );
 }
 
+const CAMPO_CORREO_INICIO: DefinicionCampo = { ...CAMPO_CORREO, autocompletar: 'off' };
+
+/**
+ * Evita que el navegador rellene solo el correo y la contraseña guardados: los campos empiezan en
+ * sólo lectura (los navegadores no autocompletan campos de sólo lectura) y se habilitan cuando el
+ * usuario los toca. Así, al cerrar sesión, el inicio de sesión siempre aparece limpio.
+ */
+function useSinAutollenado() {
+  const referencia = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    referencia.current?.querySelectorAll('input').forEach((campo) => {
+      campo.readOnly = true;
+    });
+  }, []);
+  const habilitar = (evento: SyntheticEvent) => {
+    if (evento.target instanceof HTMLInputElement) evento.target.readOnly = false;
+  };
+  return { ref: referencia, autoComplete: 'off', onFocusCapture: habilitar, onPointerDownCapture: habilitar };
+}
+
 export function PaginaInicioSesion() {
   const { usuario, iniciar_sesion } = useSesion();
-  const ubicacion = useLocation();
   const formulario = useFormularioSimple({ correo: '', password: '' });
-  if (usuario) return <Navigate to={(ubicacion.state as { desde?: string } | null)?.desde ?? '/'} replace />;
+  const sin_autollenado = useSinAutollenado();
+  if (usuario) return <Navigate to="/" replace />;
   return (
     <DisenoAutenticacion titulo="Iniciar sesión" descripcion="Ingresa con tu correo y contraseña.">
       <form
+        {...sin_autollenado}
         className="pila"
         noValidate
         onSubmit={(evento) => {
@@ -92,8 +113,8 @@ export function PaginaInicioSesion() {
         }}
       >
         {formulario.errores.general && <AvisoEnLinea tono="peligro" rol="alert">{<p>{formulario.errores.general}</p>}</AvisoEnLinea>}
-        <Campo definicion={CAMPO_CORREO} valor={formulario.datos.correo} error={formulario.errores.correo} datos={formulario.datos} al_cambiar={formulario.cambiar} />
-        <CampoContrasena nombre="password" etiqueta="Contraseña" valor={formulario.datos.password} error={formulario.errores.password} al_cambiar={formulario.cambiar} autocompletar="current-password" />
+        <Campo definicion={CAMPO_CORREO_INICIO} valor={formulario.datos.correo} error={formulario.errores.correo} datos={formulario.datos} al_cambiar={formulario.cambiar} />
+        <CampoContrasena nombre="password" etiqueta="Contraseña" valor={formulario.datos.password} error={formulario.errores.password} al_cambiar={formulario.cambiar} autocompletar="off" />
         <BotonEnProceso type="submit" en_proceso={formulario.en_proceso} className="boton boton_primario boton_grande">
           {!formulario.en_proceso && <LogIn size={20} aria-hidden="true" />} Iniciar sesión
         </BotonEnProceso>
@@ -146,7 +167,7 @@ export function PaginaRegistro() {
         <p className="ayuda_campo">Mínimo 8 caracteres, con al menos una letra y un número.</p>
         <CampoContrasena nombre="confirmacion_password" etiqueta="Confirmar contraseña" valor={formulario.datos.confirmacion_password} error={formulario.errores.confirmacion_password} al_cambiar={formulario.cambiar} autocompletar="new-password" />
         <BotonEnProceso type="submit" en_proceso={formulario.en_proceso} className="boton boton_primario boton_grande">
-          {!formulario.en_proceso && <UserPlus size={20} aria-hidden="true" />} Crear cuenta
+          {!formulario.en_proceso && <UserPlus size={20} aria-hidden="true" />} Registrarme
         </BotonEnProceso>
         <p className="texto_pequeno">
           ¿Ya tienes cuenta? <Link to="/iniciar-sesion">Inicia sesión</Link>
@@ -156,21 +177,26 @@ export function PaginaRegistro() {
   );
 }
 
+const CAMPO_CODIGO: DefinicionCampo = {
+  nombre: 'codigo',
+  etiqueta: 'Código de verificación',
+  tipo: 'texto',
+  requerido: true,
+  ayuda: 'Los 6 dígitos que enviamos a tu correo.',
+};
+
+/** HU-004 paso 1: el usuario pide un código de verificación que llega a su correo. */
 export function PaginaRecuperarContrasena() {
   const formulario = useFormularioSimple({ correo: '' });
+  const navegar = useNavigate();
   const [resultado, establecer_resultado] = useState<{ mensaje: string; correo_configurado: boolean } | null>(null);
   return (
-    <DisenoAutenticacion titulo="¿Olvidaste tu contraseña?" descripcion="Te enviaremos un enlace de un solo uso, válido durante 30 minutos.">
-      {resultado ? (
+    <DisenoAutenticacion titulo="¿Olvidaste tu contraseña?" descripcion="Te enviaremos un código de verificación de un solo uso, válido durante 15 minutos.">
+      {resultado && !resultado.correo_configurado ? (
         <div className="pila">
-          <AvisoEnLinea tono="primario" titulo="Solicitud recibida" rol="status">
-            <p>{resultado.mensaje}</p>
+          <AvisoEnLinea tono="advertencia" titulo="Envío no verificado">
+            <p>El servidor no tiene un servicio de correo configurado, por lo que el código no pudo enviarse. Comunícate con el administrador del sistema.</p>
           </AvisoEnLinea>
-          {!resultado.correo_configurado && (
-            <AvisoEnLinea tono="advertencia" titulo="Envío no verificado">
-              <p>El servidor no tiene un servicio de correo configurado, por lo que el enlace no pudo enviarse. Comunícate con el administrador del sistema.</p>
-            </AvisoEnLinea>
-          )}
           <Link to="/iniciar-sesion" className="boton">
             Volver a iniciar sesión
           </Link>
@@ -183,15 +209,24 @@ export function PaginaRecuperarContrasena() {
             evento.preventDefault();
             void formulario.ejecutar(
               () => validar_datos(formulario.datos, ESQUEMA_SOLICITUD_RECUPERACION).errores,
-              async () => establecer_resultado(await servicio_autenticacion.solicitar_recuperacion(String(formulario.datos.correo))),
+              async () => {
+                const respuesta = await servicio_autenticacion.solicitar_recuperacion(String(formulario.datos.correo));
+                establecer_resultado(respuesta);
+                if (respuesta.correo_configurado) {
+                  navegar('/restablecer-contrasena', { state: { correo: String(formulario.datos.correo), mensaje: respuesta.mensaje } });
+                }
+              },
             );
           }}
         >
           {formulario.errores.general && <AvisoEnLinea tono="peligro" rol="alert">{<p>{formulario.errores.general}</p>}</AvisoEnLinea>}
           <Campo definicion={CAMPO_CORREO} valor={formulario.datos.correo} error={formulario.errores.correo} datos={formulario.datos} al_cambiar={formulario.cambiar} />
           <BotonEnProceso type="submit" en_proceso={formulario.en_proceso} className="boton boton_primario boton_grande">
-            {!formulario.en_proceso && <Mail size={20} aria-hidden="true" />} Enviar enlace
+            {!formulario.en_proceso && <Mail size={20} aria-hidden="true" />} Enviar código
           </BotonEnProceso>
+          <Link to="/restablecer-contrasena" className="texto_pequeno">
+            Ya tengo un código
+          </Link>
           <Link to="/iniciar-sesion" className="texto_pequeno">
             Volver a iniciar sesión
           </Link>
@@ -201,56 +236,58 @@ export function PaginaRecuperarContrasena() {
   );
 }
 
+/** HU-004 paso 2: el usuario escribe el código recibido y su nueva contraseña. */
 export function PaginaRestablecerContrasena() {
-  const [parametros] = useSearchParams();
+  const ubicacion = useLocation();
   const navegar = useNavigate();
   const { mostrar_aviso } = useAvisos();
-  // Se conserva en memoria: después se retira de la barra de direcciones.
-  const [token] = useState(() => parametros.get('token') ?? '');
-  const formulario = useFormularioSimple({ password: '', confirmacion_password: '' });
-  useEffect(() => {
-    // El token no debe quedar visible en el historial ni en la barra de direcciones.
-    if (token) window.history.replaceState(null, '', '/restablecer-contrasena');
-  }, [token]);
+  const estado = (ubicacion.state ?? {}) as { correo?: string; mensaje?: string };
+  const formulario = useFormularioSimple({ correo: estado.correo ?? '', codigo: '', password: '', confirmacion_password: '' });
   return (
-    <DisenoAutenticacion titulo="Restablecer contraseña" descripcion="Escribe tu nueva contraseña. El enlace sólo puede usarse una vez.">
-      {!token ? (
-        <AvisoEnLinea tono="advertencia" titulo="Enlace incompleto">
-          <p>
-            Abre el enlace completo que recibiste por correo o <Link to="/recuperar-contrasena">solicita uno nuevo</Link>.
-          </p>
-        </AvisoEnLinea>
-      ) : (
-        <form
-          className="pila"
-          noValidate
-          onSubmit={(evento) => {
-            evento.preventDefault();
-            const cuerpo = { token, ...formulario.datos };
-            void formulario.ejecutar(
-              () => ({ ...validar_datos(cuerpo, ESQUEMA_RESTABLECER).errores, ...validar_contrasena(formulario.datos.password, formulario.datos.confirmacion_password) }),
-              async () => {
-                mostrar_aviso({ tipo: 'exito', titulo: await servicio_autenticacion.restablecer(cuerpo) });
-                navegar('/iniciar-sesion');
-              },
-            );
-          }}
-        >
-          {(formulario.errores.general || formulario.errores.token) && (
-            <AvisoEnLinea tono="peligro" rol="alert">
-              <p>{formulario.errores.token || formulario.errores.general}</p>
-              <p>
-                <Link to="/recuperar-contrasena">Solicitar un enlace nuevo</Link>
-              </p>
-            </AvisoEnLinea>
-          )}
-          <CampoContrasena nombre="password" etiqueta="Nueva contraseña" valor={formulario.datos.password} error={formulario.errores.password} al_cambiar={formulario.cambiar} autocompletar="new-password" />
-          <CampoContrasena nombre="confirmacion_password" etiqueta="Confirmar contraseña" valor={formulario.datos.confirmacion_password} error={formulario.errores.confirmacion_password} al_cambiar={formulario.cambiar} autocompletar="new-password" />
-          <BotonEnProceso type="submit" en_proceso={formulario.en_proceso} className="boton boton_primario boton_grande">
-            Guardar nueva contraseña
-          </BotonEnProceso>
-        </form>
-      )}
+    <DisenoAutenticacion titulo="Restablecer contraseña" descripcion="Escribe el código que recibiste por correo y tu nueva contraseña.">
+      <form
+        className="pila"
+        noValidate
+        onSubmit={(evento) => {
+          evento.preventDefault();
+          const cuerpo = { ...formulario.datos, codigo: String(formulario.datos.codigo ?? '').trim() };
+          void formulario.ejecutar(
+            () => {
+              const errores: Record<string, string> = {
+                ...validar_datos(cuerpo, ESQUEMA_RESTABLECER).errores,
+                ...validar_contrasena(formulario.datos.password, formulario.datos.confirmacion_password),
+              };
+              if (!errores.codigo && !/^\d{6}$/.test(cuerpo.codigo)) errores.codigo = 'El código tiene 6 dígitos.';
+              return errores;
+            },
+            async () => {
+              mostrar_aviso({ tipo: 'exito', titulo: await servicio_autenticacion.restablecer(cuerpo) });
+              navegar('/iniciar-sesion');
+            },
+          );
+        }}
+      >
+        {estado.mensaje && !formulario.errores.general && (
+          <AvisoEnLinea tono="primario" titulo="Revisa tu correo" rol="status">
+            <p>{estado.mensaje}</p>
+          </AvisoEnLinea>
+        )}
+        {formulario.errores.general && (
+          <AvisoEnLinea tono="peligro" rol="alert">
+            <p>{formulario.errores.general}</p>
+            <p>
+              <Link to="/recuperar-contrasena">Solicitar un código nuevo</Link>
+            </p>
+          </AvisoEnLinea>
+        )}
+        <Campo definicion={CAMPO_CORREO} valor={formulario.datos.correo} error={formulario.errores.correo} datos={formulario.datos} al_cambiar={formulario.cambiar} />
+        <Campo definicion={CAMPO_CODIGO} valor={formulario.datos.codigo} error={formulario.errores.codigo} datos={formulario.datos} al_cambiar={formulario.cambiar} />
+        <CampoContrasena nombre="password" etiqueta="Nueva contraseña" valor={formulario.datos.password} error={formulario.errores.password} al_cambiar={formulario.cambiar} autocompletar="new-password" />
+        <CampoContrasena nombre="confirmacion_password" etiqueta="Confirmar contraseña" valor={formulario.datos.confirmacion_password} error={formulario.errores.confirmacion_password} al_cambiar={formulario.cambiar} autocompletar="new-password" />
+        <BotonEnProceso type="submit" en_proceso={formulario.en_proceso} className="boton boton_primario boton_grande">
+          Guardar nueva contraseña
+        </BotonEnProceso>
+      </form>
     </DisenoAutenticacion>
   );
 }

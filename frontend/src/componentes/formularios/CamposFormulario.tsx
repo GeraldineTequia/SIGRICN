@@ -1,5 +1,5 @@
 import type { Ubicacion } from '../../tipos/api';
-import { es_visible } from '../../validadores/validar_formulario';
+import { aplica_campo } from '../../validadores/validar_formulario';
 import { SelectorUbicacion } from '../mapas/SelectorUbicacion';
 import { AvisoEnLinea } from '../tarjetas/Estados';
 import { Campo } from './Campo';
@@ -18,7 +18,7 @@ export function CamposFormulario({ campos, datos, errores, al_cambiar, es_edicio
   return (
     <div className="formulario_rejilla">
       {campos
-        .filter((campo) => es_visible(campo, datos) && !(es_edicion && campo.solo_creacion))
+        .filter((campo) => aplica_campo(campo, datos, es_edicion))
         .map((campo) =>
           campo.tipo === 'ubicacion' ? (
             <SelectorUbicacion

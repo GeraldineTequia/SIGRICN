@@ -1,6 +1,7 @@
 import { Download, Eye, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import type { Permiso } from '@dominio/reglas/permisos';
 import type { EsquemaValidacion } from '@dominio/validacion/validador';
 import { useSesion } from '../../contextos/ContextoSesion';
 import { useConsulta } from '../../hooks/useConsulta';
@@ -59,6 +60,10 @@ interface PropiedadesModulo<T extends RegistroBase> {
   orden_inicial?: string;
   parametros_fijos?: Record<string, string>;
   ocultar_encabezado?: boolean;
+  /** Mensaje cuando no hay registros (los textos de las historias de usuario). */
+  texto_vacio?: string | ((filtros: Record<string, string>) => string);
+  /** Permiso adicional para crear, editar y eliminar (p. ej. emergencias: sólo el administrador). */
+  permiso_escritura?: Permiso;
 }
 
 /**
@@ -76,7 +81,8 @@ export function ModuloCrud<T extends RegistroBase>(propiedades: PropiedadesModul
   const [formulario_abierto, establecer_formulario] = useState<{ registro: T | null } | null>(null);
   const [detalle_local, establecer_detalle] = useState<T | null>(null);
   useTituloPagina(propiedades.titulo, propiedades.seccion, !propiedades.ocultar_encabezado);
-  const puede_escribir = puede('editar_registros_operativos');
+  const permiso_extra = propiedades.permiso_escritura ? puede(propiedades.permiso_escritura) : true;
+  const puede_escribir = permiso_extra && puede('editar_registros_operativos');
   const orden = valores.orden ?? propiedades.orden_inicial;
   const consulta = useConsulta(
     (automatica) => propiedades.servicio.listar({ limite: 10, ...valores, orden, ...propiedades.parametros_fijos }, automatica),
@@ -143,7 +149,7 @@ export function ModuloCrud<T extends RegistroBase>(propiedades: PropiedadesModul
   ];
 
   const boton_nuevo =
-    puede('crear_registros_operativos') && (propiedades.formulario || propiedades.ruta_nuevo) ? (
+    permiso_extra && puede('crear_registros_operativos') && (propiedades.formulario || propiedades.ruta_nuevo) ? (
       propiedades.ruta_nuevo ? (
         <Link to={propiedades.ruta_nuevo} className="boton boton_primario">
           <Plus size={18} aria-hidden="true" /> {propiedades.texto_boton_nuevo ?? propiedades.formulario?.texto_boton_nuevo ?? 'Registrar'}
@@ -169,6 +175,7 @@ export function ModuloCrud<T extends RegistroBase>(propiedades: PropiedadesModul
             orden={orden}
             al_ordenar={(nuevo) => establecer_valores({ ...valores, orden: nuevo }, false)}
             descripcion={propiedades.titulo}
+            texto_vacio={typeof propiedades.texto_vacio === 'function' ? propiedades.texto_vacio(valores) : propiedades.texto_vacio}
           />
           <Paginacion paginacion={consulta.datos?.paginacion ?? null} al_cambiar={(pagina) => establecer_valores({ ...valores, pagina: String(pagina) }, false)} />
         </>

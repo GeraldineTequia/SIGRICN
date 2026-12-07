@@ -1,9 +1,34 @@
 import { render, screen } from '@testing-library/react';
 import { ESQUEMA_EMERGENCIA } from '@dominio/validacion/esquemas';
 import { MENSAJE_MAGNITUD_TERREMOTO } from '@dominio/reglas/regla_magnitud';
+import { catalogos_vigentes, type ElementoCatalogo } from '@dominio/reglas/catalogos_dinamicos';
 import { PilaAvisos } from '../componentes/alertas/PilaAvisos';
 import { Insignia } from '../componentes/tarjetas/Insignia';
+import { resolver_opciones } from '../componentes/formularios/tipos_formulario';
+import { OPCIONES } from '../paginas/campos_comunes';
 import { CAMPOS_EMERGENCIA, reglas_estrategia } from '../paginas/emergencias/definicion_emergencias';
+import { obtener_etiqueta } from '../utilidades/formato';
+
+/** Catálogo de prueba: en la aplicación real estos elementos llegan de la colección Catalogos vía /api/catalogos/valores. */
+const elemento = (valor: string, cambios: Partial<ElementoCatalogo> = {}): ElementoCatalogo => ({
+  tipo: 'tipos_emergencia',
+  valor,
+  etiqueta: valor,
+  activo: true,
+  orden: 10,
+  icono: null,
+  protegido: false,
+  ...cambios,
+});
+
+beforeEach(() => {
+  catalogos_vigentes.reemplazar([
+    elemento('Terremoto', { protegido: true, orden: 10 }),
+    elemento('Incendio forestal', { orden: 20 }),
+    elemento('Vendaval', { orden: 30, activo: false }),
+    elemento('discapacidad', { tipo: 'condiciones_vulnerabilidad', etiqueta: 'Discapacidad' }),
+  ]);
+});
 import { calcular_completitud, preparar_envio, validar_formulario } from '../validadores/validar_formulario';
 
 const BASE = {
@@ -56,6 +81,33 @@ describe('Validación del formulario de emergencias (misma regla que el backend)
   it('calcula la completitud sobre los campos obligatorios visibles', () => {
     expect(calcular_completitud({}, CAMPOS_EMERGENCIA)).toBe(0);
     expect(calcular_completitud({ ...BASE, magnitud: 5 }, CAMPOS_EMERGENCIA)).toBe(100);
+  });
+});
+
+describe('Catálogos de la base de datos (sin valores fijos en el código)', () => {
+  it('las opciones se leen de los catálogos cargados: sólo los activos y en su orden', () => {
+    expect(resolver_opciones(OPCIONES.tipos_emergencia).map((opcion) => opcion.valor)).toEqual(['Terremoto', 'Incendio forestal']);
+  });
+
+  it('un cambio en la base se refleja sin recompilar: las opciones y la validación usan los valores vigentes', () => {
+    const datos = { ...BASE, tipo: 'Granizada' };
+    const envio = preparar_envio(datos, CAMPOS_EMERGENCIA, false);
+    expect(validar_formulario(envio, ESQUEMA_EMERGENCIA, CAMPOS_EMERGENCIA, datos, reglas_estrategia)).toHaveProperty('tipo');
+    catalogos_vigentes.reemplazar([...catalogos_vigentes.elementos('tipos_emergencia'), elemento('Granizada', { orden: 5 })]);
+    expect(resolver_opciones(OPCIONES.tipos_emergencia)[0].valor).toBe('Granizada');
+    expect(validar_formulario(envio, ESQUEMA_EMERGENCIA, CAMPOS_EMERGENCIA, datos, reglas_estrategia)).toEqual({});
+  });
+
+  it('un valor desactivado no se ofrece, pero sigue siendo válido para registros existentes', () => {
+    expect(resolver_opciones(OPCIONES.tipos_emergencia).some((opcion) => opcion.valor === 'Vendaval')).toBe(false);
+    const datos = { ...BASE, tipo: 'Vendaval' };
+    const envio = preparar_envio(datos, CAMPOS_EMERGENCIA, true);
+    expect(validar_formulario(envio, ESQUEMA_EMERGENCIA, CAMPOS_EMERGENCIA, datos, reglas_estrategia)).toEqual({});
+  });
+
+  it('las etiquetas de los catálogos vienen de la base y los estados fijos del dominio', () => {
+    expect(obtener_etiqueta('discapacidad')).toBe('Discapacidad');
+    expect(obtener_etiqueta('en_atencion')).toBe('En atención');
   });
 });
 

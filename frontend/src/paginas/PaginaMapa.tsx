@@ -139,7 +139,9 @@ export function PaginaMapa() {
                       Prioridad <strong>{obtener_etiqueta(String(elegido.detalle.prioridad ?? ''))}</strong>
                     </li>
                     <li>
-                      Necesidades <strong>{((elegido.detalle.necesidades_pendientes as string[]) ?? []).join(', ') || 'Ninguna pendiente'}</strong>
+                      Necesidades <strong>{Number(elegido.detalle.total_necesidades ?? 0) === 0
+                          ? 'Sin necesidades registradas'
+                          : ((elegido.detalle.necesidades_pendientes as string[]) ?? []).join(', ') || 'Ninguna pendiente'}</strong>
                     </li>
                   </ul>
                 )}

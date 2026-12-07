@@ -71,6 +71,7 @@ export const MAPEO_POBLACION: DefinicionMapeo = {
     personas_afectadas: 'personasAfectadas',
     familias_afectadas: 'familiasAfectadas',
     ninos: 'ninos',
+    adolescentes: 'adolescentes',
     adultos: 'adultos',
     adultos_mayores: 'adultosMayores',
     personas_discapacidad: 'personasDiscapacidad',
@@ -132,6 +133,9 @@ export const MAPEO_DONACION: DefinicionMapeo = {
     fecha: 'fecha',
     estado: 'estado',
     registrado_por: 'registradoPor',
+    origen: 'origen',
+    referencia_pago: 'referenciaPago',
+    fecha_respuesta_pago: 'fechaRespuestaPago',
   },
   referencias: ['usuario_id', 'catastrofe_id', 'centro_donacion_id', 'registrado_por'],
   fechas: ['fecha'],
@@ -185,8 +189,9 @@ export const MAPEO_RECURSO: DefinicionMapeo = {
     organizacion_responsable: 'organizacionResponsable',
     estado: 'estado',
     catastrofe_id: 'catastrofeId',
+    centro_acopio_id: 'centroAcopioId',
   },
-  referencias: ['catastrofe_id'],
+  referencias: ['catastrofe_id', 'centro_acopio_id'],
 };
 
 export const MAPEO_MOVIMIENTO_RECURSO: DefinicionMapeo = {
@@ -214,6 +219,7 @@ export const MAPEO_ASIGNACION: DefinicionMapeo = {
     cantidad_pendiente: 'cantidadPendiente',
     catastrofe_id: 'catastrofeId',
     zona_id: 'zonaId',
+    necesidad_id: 'necesidadId',
     responsable: 'responsable',
     fecha: 'fecha',
     observaciones: 'observaciones',
@@ -221,7 +227,7 @@ export const MAPEO_ASIGNACION: DefinicionMapeo = {
     clave_idempotencia: 'claveIdempotencia',
     registrado_por: 'registradoPor',
   },
-  referencias: ['recurso_id', 'catastrofe_id', 'zona_id', 'registrado_por'],
+  referencias: ['recurso_id', 'catastrofe_id', 'zona_id', 'necesidad_id', 'registrado_por'],
   fechas: ['fecha'],
 };
 
@@ -253,6 +259,7 @@ export const MAPEO_FONDO: DefinicionMapeo = {
     monto_disponible: 'montoDisponible',
     estado: 'estado',
     registrado_por: 'registradoPor',
+    fondo_donaciones: 'fondoDonaciones',
   },
   referencias: ['catastrofe_id', 'registrado_por'],
 };
@@ -268,8 +275,10 @@ export const MAPEO_MOVIMIENTO_FONDO: DefinicionMapeo = {
     clave_idempotencia: 'claveIdempotencia',
     responsable_id: 'responsableId',
     fecha: 'fecha',
+    sentido: 'sentido',
+    donacion_id: 'donacionId',
   },
-  referencias: ['fondo_id', 'movimiento_relacionado_id', 'responsable_id'],
+  referencias: ['fondo_id', 'movimiento_relacionado_id', 'responsable_id', 'donacion_id'],
   fechas: ['fecha'],
 };
 
@@ -344,8 +353,26 @@ export const MAPEO_AUDITORIA: DefinicionMapeo = {
   fechas: ['fecha'],
 };
 
-export const MAPEO_TOKEN_RECUPERACION: DefinicionMapeo = {
-  campos: { usuario_id: 'usuarioId', token_hash: 'tokenHash', vence_en: 'venceEn', usado_en: 'usadoEn' },
-  referencias: ['usuario_id'],
-  fechas: ['vence_en', 'usado_en'],
+export const MAPEO_CATALOGO: DefinicionMapeo = {
+  campos: { tipo: 'tipo', valor: 'valor', etiqueta: 'etiqueta', activo: 'activo', orden: 'orden', icono: 'icono', protegido: 'protegido' },
+};
+
+export const MAPEO_CONFIGURACION_SISTEMA: DefinicionMapeo = {
+  campos: {
+    clave: 'clave',
+    institucion: 'institucion',
+    descripcion_equipo: 'descripcionEquipo',
+    integrantes_equipo: 'integrantesEquipo',
+    tecnologias: 'tecnologias',
+    arquitectura: 'arquitectura',
+    idioma: 'idioma',
+    zona_horaria: 'zonaHoraria',
+    porcentaje_afectacion_agravante: 'porcentajeAfectacionAgravante',
+    personas_afectadas_agravante: 'personasAfectadasAgravante',
+    horas_limite_sin_atencion: 'horasLimiteSinAtencion',
+  },
+};
+
+export const MAPEO_ARTICULO_AYUDA: DefinicionMapeo = {
+  campos: { titulo: 'titulo', contenido: 'contenido', orden: 'orden', activo: 'activo' },
 };

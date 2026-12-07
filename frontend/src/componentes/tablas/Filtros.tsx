@@ -2,13 +2,13 @@ import { X } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 import { useConsulta } from '../../hooks/useConsulta';
 import { servicio_catalogos } from '../../servicios/servicios';
-import type { OpcionCampo } from '../formularios/tipos_formulario';
+import { resolver_opciones, type FuenteOpciones, type OpcionCampo } from '../formularios/tipos_formulario';
 
 export interface DefinicionFiltro {
   nombre: string;
   etiqueta: string;
   tipo: 'seleccion' | 'fecha' | 'departamento' | 'municipio';
-  opciones?: readonly OpcionCampo[];
+  opciones?: FuenteOpciones;
 }
 
 interface PropiedadesFiltros {
@@ -51,7 +51,7 @@ export function BarraFiltros({ filtros, valores, al_cambiar, con_busqueda = true
         .filter((par) => !valores.departamento || par.departamento === valores.departamento)
         .map((par) => ({ valor: par.municipio, etiqueta: par.municipio }));
     }
-    return filtro.opciones ?? [];
+    return resolver_opciones(filtro.opciones);
   };
 
   return (
