@@ -62,11 +62,10 @@ export function PaginaAlertas() {
         descripcion="Gestión en tiempo real · Severidad, lectura y entrega de notificaciones del sistema."
         migas={[{ texto: 'D · Comunicación, control y reportes' }, { texto: 'Alertas y notificaciones' }]}
       />
-      <div className="rejilla_indicadores">
+      <div className="rejilla_indicadores rejilla_indicadores--fluida">
         <TarjetaIndicador titulo="Críticas pendientes" valor={criticas_pendientes} tono_valor="advertencia" al_pulsar={() => establecer({ filtro: 'critica' })} etiqueta_accion="Filtrar alertas críticas" />
         <TarjetaIndicador titulo="Sin leer" valor={todas.datos?.no_leidas ?? '—'} tono_valor="peligro" al_pulsar={() => establecer({ filtro: 'pendientes' })} etiqueta_accion="Filtrar pendientes" />
         <TarjetaIndicador titulo="Leídas" valor={leidas} tono_valor="primario" al_pulsar={() => establecer({ filtro: 'leidas' })} etiqueta_accion="Filtrar leídas" />
-        <TarjetaIndicador titulo="Módulos activos" valor="RF22-23" tono_valor="primario" />
       </div>
       <div className="dos_columnas">
         <section className="tarjeta pila" aria-labelledby="titulo-alertas">

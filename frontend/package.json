@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:demo": "vite --config vite.config.mock.ts",
     "compilar": "tsc -p tsconfig.json --noEmit && vite build",
     "tipos": "tsc -p tsconfig.json --noEmit",
     "vista-previa": "vite preview",

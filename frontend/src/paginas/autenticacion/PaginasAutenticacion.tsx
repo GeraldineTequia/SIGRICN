@@ -1,4 +1,4 @@
-import { LogIn, Mail, UserPlus } from 'lucide-react';
+import { Eye, EyeOff, LogIn, Mail, UserPlus } from 'lucide-react';
 import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { validar_contrasena } from '@dominio/reglas/contrasena';
@@ -49,7 +49,7 @@ function CampoContrasena({ nombre, etiqueta, valor, error, al_cambiar, autocompl
       <label htmlFor={id}>
         {etiqueta} <span className="requerido">*</span>
       </label>
-      <div className="fila" style={{ flexWrap: 'nowrap' }}>
+      <div className="campo_contrasena">
         <input
           id={id}
           className="control"
@@ -60,8 +60,8 @@ function CampoContrasena({ nombre, etiqueta, valor, error, al_cambiar, autocompl
           aria-invalid={Boolean(error)}
           aria-describedby={error ? `${id}-error` : undefined}
         />
-        <button type="button" className="boton boton_pequeno" onClick={() => establecer_visible((actual) => !actual)} aria-pressed={visible} aria-label={visible ? 'Ocultar contraseña' : 'Mostrar contraseña'}>
-          {visible ? 'Ocultar' : 'Mostrar'}
+        <button type="button" className="campo_contrasena_alternar" onClick={() => establecer_visible((actual) => !actual)} aria-pressed={visible} aria-label={visible ? 'Ocultar contraseña' : 'Mostrar contraseña'}>
+          {visible ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
         </button>
       </div>
       {error && (
@@ -118,9 +118,11 @@ export function PaginaInicioSesion() {
         <BotonEnProceso type="submit" en_proceso={formulario.en_proceso} className="boton boton_primario boton_grande">
           {!formulario.en_proceso && <LogIn size={20} aria-hidden="true" />} Iniciar sesión
         </BotonEnProceso>
-        <div className="fila separado texto_pequeno">
+        <div className="autenticacion_neu_enlaces">
           <Link to="/recuperar-contrasena">¿Olvidaste tu contraseña?</Link>
-          <Link to="/registro">Crear una cuenta</Link>
+          <p>
+            ¿Aún no tienes cuenta? <Link to="/registro">Regístrate</Link>
+          </p>
         </div>
       </form>
     </DisenoAutenticacion>
@@ -169,9 +171,11 @@ export function PaginaRegistro() {
         <BotonEnProceso type="submit" en_proceso={formulario.en_proceso} className="boton boton_primario boton_grande">
           {!formulario.en_proceso && <UserPlus size={20} aria-hidden="true" />} Registrarme
         </BotonEnProceso>
-        <p className="texto_pequeno">
-          ¿Ya tienes cuenta? <Link to="/iniciar-sesion">Inicia sesión</Link>
-        </p>
+        <div className="autenticacion_neu_enlaces">
+          <p>
+            ¿Ya tienes cuenta? <Link to="/iniciar-sesion">Inicia sesión</Link>
+          </p>
+        </div>
       </form>
     </DisenoAutenticacion>
   );
@@ -224,12 +228,10 @@ export function PaginaRecuperarContrasena() {
           <BotonEnProceso type="submit" en_proceso={formulario.en_proceso} className="boton boton_primario boton_grande">
             {!formulario.en_proceso && <Mail size={20} aria-hidden="true" />} Enviar código
           </BotonEnProceso>
-          <Link to="/restablecer-contrasena" className="texto_pequeno">
-            Ya tengo un código
-          </Link>
-          <Link to="/iniciar-sesion" className="texto_pequeno">
-            Volver a iniciar sesión
-          </Link>
+          <div className="autenticacion_neu_enlaces">
+            <Link to="/restablecer-contrasena">Ya tengo un código</Link>
+            <Link to="/iniciar-sesion">Volver a iniciar sesión</Link>
+          </div>
         </form>
       )}
     </DisenoAutenticacion>

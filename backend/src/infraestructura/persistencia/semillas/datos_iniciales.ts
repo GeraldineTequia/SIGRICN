@@ -109,7 +109,7 @@ export const CONFIGURACION_INICIAL = {
     'Maria Geraldine Tequia Rivera',
   ],
   tecnologias: 'MongoDB · Mongoose · Node.js · Express · TypeScript · React · Vite · Leaflet · OpenStreetMap · Chart.js · PDFKit',
-  arquitectura: 'Arquitectura en capas · patrones Strategy y State · RF1–RF24 · RNF1–RNF15',
+  arquitectura: 'Arquitectura en capas · patrones Strategy y State',
   idioma: 'es-CO',
   zona_horaria: 'America/Bogota',
   porcentaje_afectacion_agravante: 70,
