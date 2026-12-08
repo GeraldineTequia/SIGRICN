@@ -204,7 +204,6 @@ export function PaginaNecesidades() {
           { texto: 'Zonas Afect. / Población', ruta: '/zonas' },
           { texto: 'Necesidades prioritarias' },
         ]}
-        etiquetas={<Insignia tono="primario" texto="B · Operación · RF10 – RF16" sin_icono />}
         acciones={
           puede('crear_registros_operativos') && (
             <button type="button" className="boton boton_primario" onClick={terminar}>

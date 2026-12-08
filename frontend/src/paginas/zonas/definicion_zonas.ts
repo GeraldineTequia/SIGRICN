@@ -13,7 +13,7 @@ export const CAMPOS_ZONA: DefinicionCampo[] = [
     etiqueta: 'Prioridad',
     tipo: 'seleccion',
     opciones: OPCIONES.prioridades,
-    ayuda: 'HU-015: para cambiar la prioridad, la zona debe tener población o necesidades registradas. En el detalle hay una sugerencia basada en criterios documentados.',
+    ayuda: 'Para cambiar la prioridad, la zona debe tener población o necesidades registradas. En el detalle hay una sugerencia basada en criterios documentados.',
   },
   { nombre: 'estado', etiqueta: 'Estado general', tipo: 'opciones', opciones: OPCIONES.estados_zona },
   { nombre: 'danos', etiqueta: 'Daños registrados', tipo: 'area', ancho: 'completo' },

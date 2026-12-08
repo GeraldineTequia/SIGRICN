@@ -6,7 +6,6 @@ import { BotonEnProceso } from '../componentes/formularios/DialogoConfirmacion';
 import { EncabezadoPagina, useTituloPagina } from '../componentes/navegacion/DisenoPrincipal';
 import { BarraFiltros } from '../componentes/tablas/Filtros';
 import { AvisoEnLinea } from '../componentes/tarjetas/Estados';
-import { Insignia } from '../componentes/tarjetas/Insignia';
 import { useAvisos } from '../contextos/ContextoAvisos';
 import { useSesion } from '../contextos/ContextoSesion';
 import { ErrorApi } from '../servicios/cliente_api';
@@ -86,7 +85,6 @@ export function PaginaReportesPdf() {
         titulo="Reportes PDF"
         descripcion="Consolida información real según categorías y filtros. Incluye título, fecha, filtros y numeración de páginas."
         migas={[{ texto: 'Informes y análisis' }, { texto: 'Reportes PDF' }]}
-        etiquetas={<Insignia tono="primario" texto="RF24" sin_icono />}
       />
       <div className="dos_columnas">
         <section className="tarjeta pila" aria-labelledby="titulo-categorias">

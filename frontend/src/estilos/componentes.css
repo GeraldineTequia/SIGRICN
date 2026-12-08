@@ -571,6 +571,17 @@
   margin-bottom: 22px;
 }
 
+/* Variante fluida: las tarjetas se reparten el ancho y la última fila, si queda incompleta, se estira (sin huecos). */
+.rejilla_indicadores--fluida {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.rejilla_indicadores--fluida > * {
+  flex: 1 1 210px;
+  min-width: 0;
+}
+
 /* ------------------------------ Tarjetas ------------------------------ */
 .tarjeta {
   background: var(--color_superficie);
@@ -2004,57 +2015,111 @@ button.tarjeta_lista {
 }
 
 
-/* Autenticación neumórfica: mantiene la misma experiencia para inicio, registro y recuperación. */
+/*
+ * Autenticación (inicio de sesión, registro y recuperación).
+ * Tarjeta dividida con estética neumórfica suave: formulario y marca a la izquierda, panel informativo en
+ * degradado institucional a la derecha. Siempre en tema claro (el tema oscuro sólo se aplica con sesión).
+ *
+ * Contrastes: texto de campos #1E293B sobre #EEF3F4 (≈ 13:1); texto blanco sobre el degradado
+ * #287687 → #1B4F5C (≥ 5.2:1); enlaces #1F5F6D sobre #F3F6F6 (≈ 6.5:1).
+ */
 .autenticacion_neu {
-  --neu-fondo: #edf2f0;
-  --neu-sombra: #d1d9e6;
-  --neu-luz: #f9f9f9;
-  --neu-texto: #181818;
-  --neu-gris: #7f858a;
-  --neu-acento: var(--color_primario, #4b70e2);
+  --neu-pagina: #e8eff0;
+  --neu-fondo: #f3f6f6;
+  --neu-campo: #eef3f4;
+  --neu-sombra: #cdd7dc;
+  --neu-luz: #ffffff;
+  --neu-texto: #1e293b;
+  --neu-gris: #475569;
+  --neu-acento: var(--color_primario_intenso);
+  --neu-acento-oscuro: #1b4f5c;
   min-height: 100vh;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 28px;
-  background: var(--neu-fondo);
+  padding: 32px 24px;
+  color-scheme: light;
   color: var(--neu-gris);
+  background:
+    radial-gradient(900px 520px at 0% 0%, rgba(92, 179, 197, 0.22), transparent 62%),
+    radial-gradient(760px 520px at 100% 100%, rgba(40, 118, 135, 0.16), transparent 62%),
+    var(--neu-pagina);
 }
 
 .autenticacion_neu_panel {
   position: relative;
-  width: min(1000px, 100%);
-  min-height: 600px;
+  width: min(1060px, 100%);
+  min-height: 680px;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 380px;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 400px);
   overflow: hidden;
-  border-radius: 18px;
+  border-radius: 24px;
   background: var(--neu-fondo);
-  box-shadow: 10px 10px 20px var(--neu-sombra), -10px -10px 20px var(--neu-luz);
+  box-shadow: 14px 14px 30px var(--neu-sombra), -14px -14px 30px var(--neu-luz);
 }
 
+/* ---- Columna del formulario ---- */
 .autenticacion_neu_formulario {
-  grid-column: 1;
   display: flex;
   flex-direction: column;
   justify-content: center;
-  padding: 44px 58px;
+  gap: 22px;
   min-width: 0;
+  padding: 44px 56px;
 }
 
-.autenticacion_neu_encabezado {
-  margin-bottom: 24px;
+.autenticacion_neu_logo {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.autenticacion_neu_logo_icono {
+  flex: none;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  width: 76px;
+  height: 76px;
+  border-radius: 20px;
+  background: #f8f8f8;
+  box-shadow: 6px 6px 14px var(--neu-sombra), -6px -6px 14px var(--neu-luz);
+}
+
+/* La imagen del logo trae mucho margen: se amplía para que el dibujo llene el recuadro. */
+.autenticacion_neu_logo_icono svg {
+  width: 76px;
+  height: 76px;
+  transform: translateY(-4px) scale(1.3);
+}
+
+.autenticacion_neu_logo strong {
+  display: block;
+  color: var(--color_primario_texto);
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  line-height: 1.1;
+}
+
+.autenticacion_neu_logo span {
+  display: block;
+  max-width: 340px;
+  margin-top: 4px;
+  color: var(--neu-gris);
+  font-size: 0.8rem;
+  line-height: 1.4;
 }
 
 .autenticacion_neu_encabezado h1 {
   margin: 0;
   color: var(--neu-texto);
-  font-size: clamp(2rem, 4vw, 2.55rem);
+  font-size: clamp(1.65rem, 3vw, 2.1rem);
   line-height: 1.15;
 }
 
 .autenticacion_neu_encabezado p {
-  margin: 10px 0 0;
+  margin: 8px 0 0;
   color: var(--neu-gris);
   line-height: 1.5;
 }
@@ -2067,193 +2132,337 @@ button.tarjeta_lista {
   color: var(--neu-texto);
 }
 
-.autenticacion_neu_formulario .control {
-  border: 0;
-  border-radius: 10px;
-  background: var(--neu-fondo);
-  box-shadow: inset 2px 2px 5px var(--neu-sombra), inset -2px -2px 5px var(--neu-luz);
-}
-
-.autenticacion_neu_formulario .control:focus {
-  box-shadow: inset 4px 4px 7px var(--neu-sombra), inset -4px -4px 7px var(--neu-luz);
-}
-
-.autenticacion_neu_formulario .boton_primario {
-  border: 0;
-  border-radius: 28px;
-  background: var(--neu-acento);
-  box-shadow: 7px 7px 14px var(--neu-sombra), -7px -7px 14px var(--neu-luz);
-}
-
-.autenticacion_neu_formulario .boton_primario:hover {
-  transform: translateY(-1px);
-}
-
-.autenticacion_neu_switch {
-  position: relative;
-  min-height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  padding: 44px;
-  background: var(--neu-fondo);
-  box-shadow: -4px 0 12px var(--neu-sombra), 4px 0 12px var(--neu-luz);
-}
-
-.autenticacion_neu_switch_contenido {
-  position: relative;
-  z-index: 2;
-  width: 100%;
-  text-align: center;
-}
-
-.autenticacion_neu_switch_texto {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  transition: opacity .45s ease, transform .45s ease;
-}
-
-.autenticacion_neu_switch_texto--oculto {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  pointer-events: none;
-  transform: translateX(24px);
-}
-
-.autenticacion_neu_switch h2 {
-  margin: 0 0 12px;
-  color: var(--neu-texto);
-  font-size: 1.75rem;
-}
-
-.autenticacion_neu_switch p {
-  margin: 0;
-  max-width: 280px;
-  line-height: 1.6;
-}
-
-.autenticacion_neu_boton {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 170px;
-  min-height: 48px;
-  margin-top: 28px;
-  padding: 0 24px;
-  border: 0;
-  border-radius: 25px;
-  color: var(--neu-texto);
-  text-decoration: none;
-  font-weight: 700;
-  background: var(--neu-fondo);
-  box-shadow: 7px 7px 14px var(--neu-sombra), -7px -7px 14px var(--neu-luz);
-  transition: transform .2s ease, box-shadow .2s ease;
-}
-
-.autenticacion_neu_boton:hover {
-  transform: scale(.985);
-}
-
-.autenticacion_neu_boton:active {
-  transform: scale(.97);
-  box-shadow: inset 2px 2px 5px var(--neu-sombra), inset -2px -2px 5px var(--neu-luz);
-}
-
-.autenticacion_neu_marca {
-  position: absolute;
-  top: 22px;
-  left: 28px;
-  z-index: 3;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  color: var(--neu-texto);
-}
-
-.autenticacion_neu_logo {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.autenticacion_neu_logo svg {
-  width: 38px;
-  height: 38px;
-}
-
-.autenticacion_neu_logo strong,
-.autenticacion_neu_logo span {
-  display: block;
-}
-
-.autenticacion_neu_logo strong {
-  font-size: .9rem;
-  letter-spacing: .06em;
-}
-
-.autenticacion_neu_logo span {
-  max-width: 270px;
-  margin-top: 2px;
-  font-size: .68rem;
-  line-height: 1.3;
+.autenticacion_neu_formulario .ayuda_campo {
   color: var(--neu-gris);
 }
 
-.autenticacion_neu_marca > p {
-  display: none;
+/* Campos: texto oscuro y de alto contraste, también con el autocompletado del navegador. */
+.autenticacion_neu_formulario .control {
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background-color: var(--neu-campo);
+  color: var(--neu-texto);
+  -webkit-text-fill-color: var(--neu-texto);
+  caret-color: var(--neu-texto);
+  box-shadow: inset 3px 3px 6px var(--neu-sombra), inset -3px -3px 6px var(--neu-luz);
 }
 
-.autenticacion_neu_circulo {
+.autenticacion_neu_formulario .control::placeholder {
+  color: #64748b;
+  opacity: 1;
+  -webkit-text-fill-color: #64748b;
+}
+
+.autenticacion_neu_formulario .control:hover {
+  border-color: transparent;
+}
+
+.autenticacion_neu_formulario .control:focus {
+  border-color: var(--color_foco);
+  box-shadow: inset 3px 3px 6px var(--neu-sombra), inset -3px -3px 6px var(--neu-luz), 0 0 0 3px rgba(40, 118, 135, 0.25);
+}
+
+.autenticacion_neu_formulario .control[aria-invalid='true'] {
+  border-color: var(--color_peligro);
+}
+
+/* Autocompletado: el navegador pinta su propio fondo; se cubre con el del campo y se fuerza el texto oscuro. */
+.autenticacion_neu_formulario .control:-webkit-autofill,
+.autenticacion_neu_formulario .control:-webkit-autofill:hover,
+.autenticacion_neu_formulario .control:-webkit-autofill:focus,
+.autenticacion_neu_formulario .control:-webkit-autofill:active {
+  -webkit-text-fill-color: var(--neu-texto);
+  caret-color: var(--neu-texto);
+  box-shadow: inset 3px 3px 6px var(--neu-sombra), inset -3px -3px 6px var(--neu-luz), inset 0 0 0 1000px var(--neu-campo);
+  transition: background-color 600000s 0s, color 600000s 0s;
+}
+
+.autenticacion_neu_formulario .control:autofill,
+.autenticacion_neu_formulario .control:autofill:hover,
+.autenticacion_neu_formulario .control:autofill:focus,
+.autenticacion_neu_formulario .control:autofill:active {
+  -webkit-text-fill-color: var(--neu-texto);
+  color: var(--neu-texto);
+  caret-color: var(--neu-texto);
+  box-shadow: inset 3px 3px 6px var(--neu-sombra), inset -3px -3px 6px var(--neu-luz), inset 0 0 0 1000px var(--neu-campo);
+}
+
+/* Contraseña: el botón de mostrar/ocultar vive dentro del campo. */
+.campo_contrasena {
+  position: relative;
+}
+
+.campo_contrasena .control {
+  padding-right: 50px;
+}
+
+.campo_contrasena_alternar {
   position: absolute;
-  border-radius: 50%;
-  background: var(--neu-fondo);
-  box-shadow: inset 8px 8px 12px var(--neu-sombra), inset -8px -8px 12px var(--neu-luz);
+  top: 50%;
+  right: 8px;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--neu-gris);
+  cursor: pointer;
+  transition: color var(--transicion), background-color var(--transicion);
 }
 
-.autenticacion_neu_circulo--uno {
-  width: 360px;
-  height: 360px;
-  right: -235px;
-  bottom: -170px;
+.campo_contrasena_alternar:hover {
+  color: var(--color_primario_texto);
+  background: rgba(40, 118, 135, 0.1);
 }
 
-.autenticacion_neu_circulo--dos {
-  width: 220px;
-  height: 220px;
-  left: -150px;
-  top: -110px;
+.campo_contrasena_alternar:focus-visible {
+  outline: 2px solid var(--color_foco);
+  outline-offset: 1px;
+}
+
+/* Botón principal */
+.autenticacion_neu_formulario .boton_primario {
+  border: 0;
+  border-radius: 14px;
+  background: linear-gradient(135deg, var(--neu-acento) 0%, var(--neu-acento-oscuro) 100%);
+  color: #ffffff;
+  box-shadow: 6px 6px 14px var(--neu-sombra), -6px -6px 14px var(--neu-luz);
+}
+
+.autenticacion_neu_formulario .boton_primario:hover:not(:disabled) {
+  background: linear-gradient(135deg, #1f6372 0%, var(--neu-acento-oscuro) 100%);
+  transform: translateY(-1px);
+}
+
+.autenticacion_neu_formulario .boton:not(.boton_primario) {
+  border-radius: 14px;
+}
+
+/* Enlaces del pie del formulario */
+.autenticacion_neu_enlaces {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+.autenticacion_neu_enlaces p {
+  margin: 0;
+  color: var(--neu-gris);
+}
+
+.autenticacion_neu_enlaces a {
+  color: var(--color_primario_texto);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.autenticacion_neu_enlaces a:hover {
+  text-decoration: underline;
+}
+
+.autenticacion_neu_enlaces a:focus-visible {
+  outline: 2px solid var(--color_foco);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* ---- Panel informativo (derecha) ---- */
+.autenticacion_neu_info {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 28px;
+  overflow: hidden;
+  padding: 44px 36px 36px;
+  color: #ffffff;
+  background:
+    radial-gradient(420px 320px at 85% 8%, rgba(92, 179, 197, 0.35), transparent 70%),
+    linear-gradient(160deg, #287687 0%, #20616f 48%, #1b4f5c 100%);
+}
+
+.autenticacion_neu_ilustracion {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.2);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.autenticacion_neu_cuadricula line {
+  stroke: rgba(255, 255, 255, 0.06);
+  stroke-width: 1;
+}
+
+.autenticacion_neu_curvas ellipse {
+  stroke: rgba(255, 255, 255, 0.14);
+}
+
+.autenticacion_neu_ruta {
+  stroke: rgba(255, 255, 255, 0.4);
+  stroke-dasharray: 3 7;
+  stroke-width: 2;
+}
+
+.autenticacion_neu_pin path {
+  fill: rgba(255, 255, 255, 0.16);
+  stroke: rgba(255, 255, 255, 0.55);
+}
+
+.autenticacion_neu_pin circle {
+  fill: rgba(255, 255, 255, 0.85);
+  stroke: none;
+}
+
+.autenticacion_neu_pulso circle {
+  stroke: rgba(255, 255, 255, 0.55);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: autenticacion_pulso 3.2s ease-out infinite;
+}
+
+.autenticacion_neu_pulso circle:nth-child(2) {
+  animation-delay: 1.6s;
+}
+
+@keyframes autenticacion_pulso {
+  from {
+    opacity: 0.9;
+    transform: scale(0.6);
+  }
+  to {
+    opacity: 0;
+    transform: scale(3.4);
+  }
+}
+
+.autenticacion_neu_info_contenido {
+  margin-top: 8px;
+}
+
+.autenticacion_neu_etiqueta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.autenticacion_neu_info h2 {
+  margin: 18px 0 12px;
+  color: #ffffff;
+  font-size: clamp(1.5rem, 2.6vw, 1.9rem);
+  line-height: 1.2;
+}
+
+.autenticacion_neu_info p {
+  margin: 0;
+  max-width: 320px;
+  color: rgba(255, 255, 255, 0.94);
+  line-height: 1.6;
+}
+
+.autenticacion_neu_capacidades {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.autenticacion_neu_capacidades li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1.25;
+  backdrop-filter: blur(4px);
+}
+
+.autenticacion_neu_capacidades svg {
+  flex: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .autenticacion_neu_pulso circle {
+    animation: none;
+    opacity: 0.4;
+  }
+}
+
+@media (max-width: 900px) {
+  .autenticacion_neu_formulario {
+    padding: 40px 36px;
+  }
+
+  .autenticacion_neu_panel {
+    grid-template-columns: minmax(0, 1fr) 300px;
+  }
+
+  .autenticacion_neu_info {
+    padding: 36px 26px 28px;
+  }
+
+  .autenticacion_neu_capacidades {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 @media (max-width: 760px) {
   .autenticacion_neu {
+    align-items: flex-start;
     padding: 14px;
   }
 
   .autenticacion_neu_panel {
     min-height: auto;
     grid-template-columns: minmax(0, 1fr);
+    border-top: 6px solid var(--neu-acento);
   }
 
   .autenticacion_neu_formulario {
-    grid-column: 1;
-    padding: 92px 24px 28px;
+    padding: 28px 22px 30px;
   }
 
-  .autenticacion_neu_switch {
-    min-height: 220px;
-    padding: 32px 24px;
-    box-shadow: 0 -4px 12px var(--neu-sombra), 0 4px 12px var(--neu-luz);
+  .autenticacion_neu_logo_icono {
+    width: 64px;
+    height: 64px;
   }
 
-  .autenticacion_neu_marca {
-    top: 18px;
-    left: 20px;
+  .autenticacion_neu_logo_icono svg {
+    width: 64px;
+    height: 64px;
   }
 
-  .autenticacion_neu_logo span {
+  .autenticacion_neu_info {
     display: none;
   }
 }

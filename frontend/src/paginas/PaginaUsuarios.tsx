@@ -79,7 +79,7 @@ export function PaginaUsuarios() {
       <EncabezadoPagina
         titulo="Usuarios, roles y permisos"
         descripcion="Matriz de acceso y confirmación · Solo visible para roles autorizados."
-        migas={[{ texto: 'D · Comunicación, control y reportes' }, { texto: 'RF4' }]}
+        migas={[{ texto: 'D · Comunicación, control y reportes' }, { texto: 'Usuarios y roles' }]}
         etiquetas={<Insignia tono="advertencia" texto="Solo personal autorizado" />}
       />
       <div className="dos_columnas">
